@@ -69,7 +69,10 @@ class AndroidLocalNotifier @Inject constructor(
     private fun createChannel(channelId: String, type: AppNotificationType) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (manager.getNotificationChannel(channelId) != null) return
-        val importance = if (type == AppNotificationType.SAFETY_ALERT) {
+        val importance = if (
+            type == AppNotificationType.SAFETY_ALERT ||
+            type == AppNotificationType.SAFETY_REPORT_UPDATE
+        ) {
             NotificationManager.IMPORTANCE_HIGH
         } else {
             NotificationManager.IMPORTANCE_DEFAULT
@@ -95,6 +98,7 @@ class AndroidLocalNotifier @Inject constructor(
         AppNotificationType.DISTRIBUTION_CONFIRMED,
         AppNotificationType.DONATION_COMPLETED -> "Distribution confirmations"
         AppNotificationType.NGO_VERIFICATION_UPDATE -> "NGO verification updates"
-        AppNotificationType.SAFETY_ALERT -> "Important safety alerts"
+        AppNotificationType.SAFETY_ALERT,
+        AppNotificationType.SAFETY_REPORT_UPDATE -> "Important safety alerts"
     }
 }

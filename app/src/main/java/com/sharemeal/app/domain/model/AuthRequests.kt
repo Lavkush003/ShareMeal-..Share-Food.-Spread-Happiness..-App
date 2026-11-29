@@ -7,7 +7,9 @@ data class DonorRegistrationRequest(
     val mobile: String,
     val password: String,
     val category: DonorCategory,
-    val address: Address
+    val address: Address,
+    val verificationCategory: DonorVerificationCategory? = null,
+    val verificationDocumentInfo: String? = null
 )
 
 data class NgoRegistrationRequest(

@@ -54,7 +54,6 @@ import com.sharemeal.app.core.ui.components.FeedbackBanner
 import com.sharemeal.app.core.ui.components.FeedbackType
 import com.sharemeal.app.core.ui.components.LoadingState
 import com.sharemeal.app.core.ui.components.SectionHeader
-import com.sharemeal.app.core.ui.components.ShareMealOutlinedButton
 import com.sharemeal.app.core.ui.components.ShareMealTopAppBar
 import com.sharemeal.app.core.ui.components.StatusChip
 import com.sharemeal.app.core.ui.components.WelcomeBanner
@@ -185,7 +184,6 @@ fun NgoDashboardScreen(
                     item {
                         VerificationCard(
                             status = stats.verificationStatus,
-                            onToggleVerification = viewModel::toggleVerificationStatus,
                             onViewProfile = onProfile
                         )
                     }
@@ -311,18 +309,20 @@ fun NgoDashboardScreen(
 @Composable
 private fun VerificationCard(
     status: NgoVerificationStatus,
-    onToggleVerification: () -> Unit,
     onViewProfile: () -> Unit
 ) {
-    val containerColor = when (status) {
-        NgoVerificationStatus.VERIFIED -> MaterialTheme.colorScheme.secondaryContainer
-        NgoVerificationStatus.PENDING -> MaterialTheme.colorScheme.tertiaryContainer
-        NgoVerificationStatus.REJECTED -> MaterialTheme.colorScheme.errorContainer
+    val isVerified = status == NgoVerificationStatus.VERIFIED
+    val isBlocked = status == NgoVerificationStatus.REJECTED ||
+        status == NgoVerificationStatus.SUSPENDED
+    val containerColor = when {
+        isVerified -> MaterialTheme.colorScheme.secondaryContainer
+        isBlocked -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.tertiaryContainer
     }
-    val contentColor = when (status) {
-        NgoVerificationStatus.VERIFIED -> MaterialTheme.colorScheme.onSecondaryContainer
-        NgoVerificationStatus.PENDING -> MaterialTheme.colorScheme.onTertiaryContainer
-        NgoVerificationStatus.REJECTED -> MaterialTheme.colorScheme.onErrorContainer
+    val contentColor = when {
+        isVerified -> MaterialTheme.colorScheme.onSecondaryContainer
+        isBlocked -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onTertiaryContainer
     }
 
     Card(
@@ -335,11 +335,7 @@ private fun VerificationCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = when (status) {
-                        NgoVerificationStatus.VERIFIED -> Icons.Rounded.Verified
-                        NgoVerificationStatus.PENDING -> Icons.Rounded.Info
-                        NgoVerificationStatus.REJECTED -> Icons.Rounded.Info
-                    },
+                    imageVector = if (isVerified) Icons.Rounded.Verified else Icons.Rounded.Info,
                     contentDescription = null,
                     tint = contentColor,
                     modifier = Modifier.size(28.dp)
@@ -355,7 +351,10 @@ private fun VerificationCard(
                         text = when (status) {
                             NgoVerificationStatus.VERIFIED -> "Verified NGO"
                             NgoVerificationStatus.PENDING -> "Verification Pending"
+                            NgoVerificationStatus.UNDER_REVIEW -> "Verification Under Review"
+                            NgoVerificationStatus.NOT_SUBMITTED -> "Verification Not Submitted"
                             NgoVerificationStatus.REJECTED -> "Verification Rejected"
+                            NgoVerificationStatus.SUSPENDED -> "Verification Suspended"
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = contentColor,
@@ -373,26 +372,19 @@ private fun VerificationCard(
             Text(
                 text = when (status) {
                     NgoVerificationStatus.VERIFIED -> "Your NGO is verified and authorized to submit donation collection requests."
-                    NgoVerificationStatus.PENDING -> "Your NGO profile verification is currently under review by an administrator. Request actions are restricted until verified."
+                    NgoVerificationStatus.PENDING,
+                    NgoVerificationStatus.UNDER_REVIEW -> "Your NGO profile verification is currently under review by an administrator. Request actions are restricted until verified."
+                    NgoVerificationStatus.NOT_SUBMITTED -> "Submit your verification documents from your profile to request food collections."
                     NgoVerificationStatus.REJECTED -> "Verification was not approved. Please update your profile and registration details."
+                    NgoVerificationStatus.SUSPENDED -> "This account was suspended by an administrator. Contact support for details."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = contentColor
             )
 
             Spacer(modifier = Modifier.height(Spacing.md))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onViewProfile) {
-                    Text(text = "View / Edit Profile")
-                }
-                ShareMealOutlinedButton(
-                    text = stringResource(R.string.ngo_test_mode_toggle),
-                    onClick = onToggleVerification
-                )
+            TextButton(onClick = onViewProfile) {
+                Text(text = "View / Edit Profile")
             }
         }
     }

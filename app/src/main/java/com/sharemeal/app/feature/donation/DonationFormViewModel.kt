@@ -18,6 +18,8 @@ import com.sharemeal.app.domain.model.FoodClassification
 import com.sharemeal.app.domain.model.FoodDonation
 import com.sharemeal.app.domain.repository.DonationDraftRepository
 import com.sharemeal.app.domain.repository.DonationRepository
+import com.sharemeal.app.domain.safety.FoodSafetyAssessment
+import com.sharemeal.app.domain.safety.FoodSafetyRules
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Calendar
 import javax.inject.Inject
@@ -326,6 +328,8 @@ class DonationFormViewModel @Inject constructor(
             }
         }
     }
+
+    fun safetyAssessment(): FoodSafetyAssessment = FoodSafetyRules.assessDraft(currentDraft())
 
     private fun currentDraft(): DonationDraft {
         val form = _uiState.value.form

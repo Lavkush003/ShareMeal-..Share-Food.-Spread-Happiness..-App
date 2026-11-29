@@ -5,7 +5,7 @@ import com.sharemeal.app.core.common.AppResult
 import com.sharemeal.app.domain.model.DonationRequest
 import com.sharemeal.app.domain.model.DonationRequestStatus
 import com.sharemeal.app.domain.model.NgoDashboardStats
-import com.sharemeal.app.domain.model.NgoVerificationStatus
+import com.sharemeal.app.domain.model.NgoVerificationSnapshot
 import com.sharemeal.app.domain.repository.NgoRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,12 +32,8 @@ class UnavailableNgoRepository @Inject constructor() : NgoRepository {
         status: DonationRequestStatus
     ): AppResult<DonationRequest> = backendUnavailable()
 
-    override suspend fun toggleVerificationStatus(ngoId: String): AppResult<NgoVerificationStatus> = backendUnavailable()
-
-    override suspend fun setVerificationStatus(
-        ngoId: String,
-        status: NgoVerificationStatus
-    ): AppResult<NgoVerificationStatus> = backendUnavailable()
+    override suspend fun getVerificationSnapshot(ngoId: String): AppResult<NgoVerificationSnapshot> =
+        backendUnavailable()
 
     private fun <T> backendUnavailable(): AppResult<T> = AppResult.Failure(
         AppError.Unknown("NGO backend is not configured for this build.")

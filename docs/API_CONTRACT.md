@@ -46,17 +46,20 @@ Common status codes:
 
 ```
 UserRole: DONOR | NGO | ADMIN
-AccountStatus: PENDING | ACTIVE | SUSPENDED | REJECTED
-VerificationStatus: NOT_SUBMITTED | PENDING | VERIFIED | REJECTED | SUSPENDED
+AccountStatus: ACTIVE | SUSPENDED
+VerificationStatus: NOT_SUBMITTED | PENDING | UNDER_REVIEW | VERIFIED | REJECTED | SUSPENDED
 DonorType: INDIVIDUAL | RESTAURANT | HOTEL | CATERER | EVENT_ORGANIZER |
            WEDDING_ORGANIZER | COLLEGE_MESS | HOSTEL | INSTITUTION | FOOD_PROCESSOR
+DonorVerificationCategory: RESTAURANT | HOTEL | WEDDING_ORGANIZER |
+                           CATERING_BUSINESS | INSTITUTIONAL_KITCHEN |
+                           FOOD_PROCESSING_UNIT
 FoodCategory: COOKED_MEAL | BAKERY | PACKAGED_FOOD | FRUITS_VEGETABLES |
               DAIRY | BEVERAGES | GRAINS | OTHER
 QuantityUnit: MEALS | KG | PACKETS | LITRES | PIECES
 DietType: VEGETARIAN | NON_VEGETARIAN | MIXED | UNKNOWN
 DonationStatus: DRAFT | PUBLISHED | PARTIALLY_ALLOCATED | FULLY_ALLOCATED |
                 PICKUP_SCHEDULED | COLLECTED | DISTRIBUTED | COMPLETED |
-                CANCELLED | EXPIRED | SAFETY_HOLD
+                CANCELLED | WITHDRAWN | EXPIRED | SAFETY_HOLD
 RequestStatus: PENDING | APPROVED | REJECTED | CANCELLED | PICKUP_SCHEDULED |
                COLLECTED | DISTRIBUTED | COMPLETED | EXPIRED
 PickupStatus: SCHEDULED | NGO_READY | DONOR_READY | READY | IN_PROGRESS |
@@ -69,6 +72,9 @@ WorkflowStage: DONATION_PUBLISHED | NGO_REQUESTED | DONOR_APPROVED |
                PICKUP_IN_PROGRESS | FOOD_COLLECTED | DISTRIBUTION_CONFIRMED |
                COMPLETED | CANCELLED | MISSED | FAILED
 SafetyReportStatus: OPEN | UNDER_REVIEW | RESOLVED | DISMISSED
+SafetyReportReason: UNSAFE_FOOD | DAMAGED_PACKAGING | FALSE_DONATION |
+                    FAKE_NGO_ACCOUNT | MISSED_COLLECTION | INCORRECT_QUANTITY |
+                    INFORMATION_MISUSE
 ```
 
 ## 4. Authentication
@@ -144,6 +150,20 @@ Always returns `202` to avoid account enumeration.
 
 Returns the current user and profile summary.
 
+### GET /config/food-safety
+
+Returns the authoritative, versioned safety configuration. FSSAI guidance is the reference for India, and `ruleSource` must name the verified regulatory source and version used to derive any numeric or blocked-term rules. The client must not invent universal safe durations; empty maps and lists activate no numeric or blocked-term rule.
+
+```json
+{
+  "ruleSource": "CONFIGURED_REGULATORY_SOURCE",
+  "maxHoursByStorageCondition": {},
+  "blockedStorageTerms": []
+}
+```
+
+`ruleSource`, `maxHoursByStorageCondition`, and `blockedStorageTerms` map to the Android `FoodSafetyConfig`. Empty maps and lists mean no numeric/blocked-term rule is active.
+
 ## 5. Profiles
 
 ### POST /donors/profile
@@ -159,9 +179,13 @@ Returns the current user and profile summary.
   "state": "Karnataka",
   "postalCode": "560001",
   "latitude": 12.9716,
-  "longitude": 77.5946
+  "longitude": 77.5946,
+  "verificationCategory": "WEDDING_ORGANIZER",
+  "verificationDocumentInfo": "Optional registration reference"
 }
 ```
+
+`verificationCategory` and `verificationDocumentInfo` are optional for donors. The server stores the derived `verificationStatus` and `verificationRejectionReason`.
 
 ### GET /donors/{userId}
 
@@ -203,7 +227,11 @@ Multipart or presigned-document references.
 }
 ```
 
-Response `202` with `verificationStatus: PENDING`.
+Response `202` with `verificationStatus: PENDING`. Resubmitting after rejection uses the same endpoint with corrected document references.
+
+### GET /ngos/{userId}/verification
+
+Returns the caller's own verification snapshot, including `status`, `rejectionReason`, `documentInfo`, `documentCount`, `submittedAt`, `reviewedAt`, and `accountStatus`. Private document URLs are never returned to other users.
 
 ### GET /ngos/{userId}
 
@@ -324,6 +352,10 @@ Owner only. Editing quantity is allowed only before any approved request. Editin
 
 Owner only. Body: `{ "reason": "..." }`. Blocked after collection.
 
+### POST /donations/{id}/withdraw
+
+Owner only. Body: `{ "reason": "..." }`. Sets status to `WITHDRAWN`, cancels uncollected requests, and prevents new requests.
+
 ### GET /donations/mine
 
 Query: `status`, `page`, `pageSize`.
@@ -357,8 +389,11 @@ Requires a VERIFIED NGO.
 
 Server rules:
 
+- NGO account status must be `ACTIVE` and verification status must be `VERIFIED`.
 - Donation must be PUBLISHED or PARTIALLY_ALLOCATED.
+- Donation must not be WITHDRAWN or on SAFETY_HOLD.
 - Current time must be before `collectionDeadline`.
+- `expectedPickupAt` must be within the donation pickup window.
 - `requestedQuantity` and `peopleToServe` must be positive.
 - `requestedQuantity` must not exceed remaining quantity at submission time.
 - One active request per NGO per donation.
@@ -584,9 +619,32 @@ Requires NGO with an approved or collected request.
 
 ```json
 {
-  "reason": "TEMPERATURE_ABUSE",
-  "description": "Food arrived warm although storage declaration stated refrigerated.",
+  "reason": "UNSAFE_FOOD",
+  "description": "Food smelled spoiled at collection.",
+  "donationId": "don_123",
   "evidenceRefs": ["doc_300"]
+}
+```
+
+`reason` must use `SafetyReportReason`. `FAKE_NGO_ACCOUNT` may set `ngoId` instead of `donationId`. The server records immutable audit entries with actor role and timestamp. `UNSAFE_FOOD` and `DAMAGED_PACKAGING` with a `donationId` place the donation on `SAFETY_HOLD` pending review.
+
+Response `201`:
+
+```json
+{
+  "id": "report_123",
+  "status": "OPEN",
+  "reason": "UNSAFE_FOOD",
+  "createdAt": "2026-11-05T22:05:00Z",
+  "auditHistory": [
+    {
+      "id": "audit_123",
+      "status": "OPEN",
+      "note": "Report submitted.",
+      "actorRole": "REPORTER",
+      "timestamp": "2026-11-05T22:05:00Z"
+    }
+  ]
 }
 ```
 
@@ -594,7 +652,25 @@ Requires NGO with an approved or collected request.
 
 Returns the reporter's reports.
 
-Admin review endpoints are web-only and not part of the Android API surface.
+### GET /safety-reports/{id}
+
+Reporter only.
+
+Reserved web-only admin endpoints, not exposed by the Android app:
+
+```
+GET    /admin/safety-reports
+POST   /admin/safety-reports/{id}/under-review
+POST   /admin/safety-reports/{id}/resolve
+POST   /admin/safety-reports/{id}/dismiss
+POST   /admin/ngos/{userId}/approve
+POST   /admin/ngos/{userId}/reject
+POST   /admin/ngos/{userId}/suspend
+POST   /admin/donations/{id}/safety-hold
+DELETE /admin/donations/{id}/safety-hold
+```
+
+Every admin endpoint must verify an `ADMIN` principal from the bearer token on the server, reject client-supplied roles, and write an audit record. The Android app has no admin role or admin destination; its `AdminAccessToken` contract represents a server-issued token that normal donor and NGO accounts never receive.
 
 ## 12. History and Statistics
 
@@ -623,8 +699,8 @@ Public aggregate figures only; no personal data.
 
 ```
 users             { _id, name, email(unique), phone, passwordHash, role, accountStatus, createdAt, updatedAt }
-donorProfiles     { _id, userId(unique), donorType, organizationName, address, location(2dsphere), createdAt, updatedAt }
-ngoProfiles       { _id, userId(unique), ngoName, registrationNumber, verificationStatus, location(2dsphere), capacity, createdAt, updatedAt }
+donorProfiles     { _id, userId(unique), donorType, verificationCategory, verificationStatus, verificationDocumentInfo, verificationRejectionReason, organizationName, address, location(2dsphere), createdAt, updatedAt }
+ngoProfiles       { _id, userId(unique), ngoName, registrationNumber, verificationStatus, verificationDocuments, verificationDocumentInfo, verificationRejectionReason, verificationSubmittedAt, verificationReviewedAt, accountStatus, location(2dsphere), capacity, createdAt, updatedAt }
 documents         { _id, ownerUserId, purpose, objectKey, mimeType, status, createdAt }
 donations         { _id, donorId, title, description, category, images, totalQuantity, remainingQuantity, quantityUnit, dietType, preparedAt, pickupWindowStart, pickupWindowEnd, collectionDeadline, location(2dsphere), address, safety, status, version, createdAt, updatedAt }
 donationRequests  { _id, donationId, ngoId, requestedQuantity, approvedQuantity, status, estimatedPickupAt, idempotencyKey(unique), createdAt, updatedAt }
@@ -633,7 +709,8 @@ distributions     { _id, pickupId(unique), requestId, donationId, actualReceived
 pickupEvents      { _id, pickupId, requestId, donationId, stage, actorId, actorRole, note, evidenceRefs, occurredAt }
 notifications     { _id, userId, type, title, body, referenceId, isRead, createdAt }
 donationHistory   { _id, donationId, requestId, eventType, actorId, actorRole, note, occurredAt }
-safetyReports     { _id, donationId, requestId, reporterId, reason, description, evidenceRefs, status, resolution, createdAt, updatedAt }
+safetyReports     { _id, donationId, ngoId, requestId, reporterId, reason, description, evidenceRefs, status, resolution, auditHistory, createdAt, updatedAt }
+adminAuditLogs    { _id, actorId, actorRole, action, targetType, targetId, note, createdAt }
 idempotencyKeys   { _id, key(unique), userId, endpoint, requestHash, responseStatus, responseBody, createdAt, expiresAt }
 ```
 
@@ -644,6 +721,8 @@ Indexes:
 - `pickups`: unique `{ requestId: 1 }`, `{ donorId: 1, status: 1, createdAt: -1 }`, `{ ngoId: 1, status: 1, createdAt: -1 }`
 - `pickupEvents`: `{ pickupId: 1, occurredAt: 1 }`, `{ requestId: 1, occurredAt: 1 }`
 - `notifications`: `{ userId: 1, isRead: 1, createdAt: -1 }`
+- `safetyReports`: `{ reporterId: 1, createdAt: -1 }`, `{ status: 1, createdAt: -1 }`, `{ donationId: 1 }`
+- `adminAuditLogs`: `{ targetType: 1, targetId: 1, createdAt: -1 }`
 - `idempotencyKeys`: TTL on `expiresAt`
 
 ## 14. Transaction-Safe Allocation
@@ -698,4 +777,6 @@ AI must never override safety rules, verification, or authorization. Rule-based 
 
 ## 16. Android Mock Mapping
 
-Debug mocks must implement the same repository methods and honor the same state transitions. Mock mode is indicated in debug UI. Mock repositories are excluded from release builds by source-set separation and `BuildConfig.USE_MOCK_DATA`.
+Debug mocks must implement the same repository methods and honor the same state transitions. Phase 9 mocks mirror configurable safety warnings, request blocking, NGO verification resubmission, complaint audit history, safety holds, and admin authorization checks. Admin services remain non-UI contract simulations. Mock mode is indicated in debug UI.
+
+Mock implementations are compiled into all variants; `BuildConfig.USE_MOCK_DATA` selects unavailable or cached repositories in release. A real backend must enforce every safety, verification, ownership, suspension, and admin rule server-side. Debug mocks are single-process conveniences, not an authoritative record.

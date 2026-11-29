@@ -4,7 +4,10 @@ import com.sharemeal.app.BuildConfig
 import com.sharemeal.app.core.config.AppConfig
 import com.sharemeal.app.core.network.AuthInterceptor
 import com.sharemeal.app.core.security.InMemorySessionTokenStore
+import com.sharemeal.app.core.security.SecureSessionTokenStore
 import com.sharemeal.app.core.security.SessionTokenStore
+import com.sharemeal.app.data.api.ShareMealApi
+import com.sharemeal.app.data.api.TokenAuthenticator
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,8 +28,10 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideSessionTokenStore(
-        implementation: InMemorySessionTokenStore
-    ): SessionTokenStore = implementation
+        appConfig: AppConfig,
+        inMemory: InMemorySessionTokenStore,
+        secure: SecureSessionTokenStore
+    ): SessionTokenStore = if (appConfig.isMockMode) inMemory else secure
 
     @Provides
     @Singleton
@@ -38,9 +43,13 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(authInterceptor: AuthInterceptor): OkHttpClient =
+    fun provideOkHttpClient(
+        authInterceptor: AuthInterceptor,
+        tokenAuthenticator: TokenAuthenticator
+    ): OkHttpClient =
         OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
+            .authenticator(tokenAuthenticator)
             .apply {
                 if (BuildConfig.DEBUG) {
                     addInterceptor(
@@ -66,4 +75,9 @@ object NetworkModule {
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
+
+    @Provides
+    @Singleton
+    fun provideShareMealApi(retrofit: Retrofit): ShareMealApi =
+        retrofit.create(ShareMealApi::class.java)
 }

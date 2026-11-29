@@ -11,6 +11,7 @@ import com.sharemeal.app.core.validation.AuthValidator
 import com.sharemeal.app.domain.model.Address
 import com.sharemeal.app.domain.model.DonorCategory
 import com.sharemeal.app.domain.model.DonorRegistrationRequest
+import com.sharemeal.app.domain.model.DonorVerificationCategory
 import com.sharemeal.app.domain.model.NgoRegistrationRequest
 import com.sharemeal.app.domain.model.UserRole
 import com.sharemeal.app.domain.repository.AuthenticationRepository
@@ -33,6 +34,8 @@ data class DonorRegistrationForm(
     val password: String = "",
     val confirmPassword: String = "",
     val category: DonorCategory? = null,
+    val verificationCategory: DonorVerificationCategory? = null,
+    val verificationDocumentInfo: String = "",
     val addressLine: String = "",
     val city: String = "",
     val state: String = "",
@@ -116,6 +119,7 @@ class RegistrationViewModel @Inject constructor(
                 AuthField.CITY -> state.donor.copy(city = value)
                 AuthField.STATE -> state.donor.copy(state = value)
                 AuthField.PIN_CODE -> state.donor.copy(pinCode = value)
+                AuthField.DOCUMENT_INFO -> state.donor.copy(verificationDocumentInfo = value)
                 else -> state.donor
             }
             state.copy(
@@ -131,6 +135,15 @@ class RegistrationViewModel @Inject constructor(
             it.copy(
                 donor = it.donor.copy(category = category),
                 donorFieldErrors = it.donorFieldErrors - AuthField.DONOR_CATEGORY,
+                errorMessageRes = null
+            )
+        }
+    }
+
+    fun onDonorVerificationCategoryChange(category: DonorVerificationCategory?) {
+        _uiState.update {
+            it.copy(
+                donor = it.donor.copy(verificationCategory = category),
                 errorMessageRes = null
             )
         }
@@ -215,7 +228,11 @@ class RegistrationViewModel @Inject constructor(
                 mobile = form.mobile,
                 password = form.password,
                 category = requireNotNull(form.category),
-                address = form.address()
+                address = form.address(),
+                verificationCategory = form.verificationCategory,
+                verificationDocumentInfo = form.verificationDocumentInfo
+                    .trim()
+                    .takeIf(String::isNotEmpty)
             )
             when (val result = authenticationRepository.registerDonor(request)) {
                 is AppResult.Success -> {

@@ -1,0 +1,1592 @@
+openapi: 3.0.3
+info:
+  title: ShareMeal API
+  version: 1.0.0
+  description: REST API for ShareMeal. All routes are also available under /api/v1.
+servers:
+  - url: http://localhost:3000/api
+    description: Local development
+tags:
+  - name: Auth
+  - name: Donations
+  - name: NGO
+  - name: Requests
+  - name: Pickup and Distribution
+  - name: Complaints
+  - name: Admin
+  - name: Uploads
+  - name: Config and Notifications
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a DONOR or NGO account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+      responses:
+        '201':
+          description: Registered user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in and receive access and refresh tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Authenticated user and tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate a refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: New token pair
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current refresh token
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Logged out
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request a password reset
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '202':
+          description: Accepted
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset a password using a token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
+      responses:
+        '200':
+          description: Password reset
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /users/me/profile:
+    put:
+      tags: [Auth]
+      summary: Update the authenticated user's profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                  minLength: 2
+                  maxLength: 80
+                mobile:
+                  type: string
+                  maxLength: 20
+                organizationName:
+                  type: string
+                  maxLength: 120
+                donorCategory:
+                  type: string
+                  enum: [INDIVIDUAL, RESTAURANT, HOTEL, CATERER, EVENT_ORGANIZER, WEDDING_ORGANIZER, COLLEGE_MESS, HOSTEL, INSTITUTION, FOOD_PROCESSOR]
+                address:
+                  type: object
+                  required: [line1, city, state, pinCode]
+                  properties:
+                    line1:
+                      type: string
+                      minLength: 2
+                      maxLength: 180
+                    city:
+                      type: string
+                      minLength: 2
+                      maxLength: 80
+                    state:
+                      type: string
+                      minLength: 2
+                      maxLength: 80
+                    pinCode:
+                      type: string
+                      pattern: '^[1-9][0-9]{5}$'
+                    latitude:
+                      type: number
+                      minimum: -90
+                      maximum: 90
+                      nullable: true
+                    longitude:
+                      type: number
+                      minimum: -180
+                      maximum: 180
+                      nullable: true
+                ngoName:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+                registrationNumber:
+                  type: string
+                  maxLength: 80
+                contactPersonName:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                operatingArea:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+                estimatedDistributionCapacity:
+                  type: string
+                  minLength: 2
+                  maxLength: 160
+      responses:
+        '200':
+          description: Updated current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /donations:
+    post:
+      tags: [Donations]
+      summary: Create a food donation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDonationInput'
+      responses:
+        '201':
+          description: Created donation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  donation:
+                    $ref: '#/components/schemas/Donation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /donations/my:
+    get:
+      tags: [Donations]
+      summary: List the donor's own donations
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Status'
+      responses:
+        '200':
+          description: Donation list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+  /donations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Donations]
+      summary: Get a donation by id
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Donation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  donation:
+                    $ref: '#/components/schemas/Donation'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Donations]
+      summary: Update a donation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDonationInput'
+      responses:
+        '200':
+          description: Updated donation
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Donations]
+      summary: Delete a donation
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /donations/{id}/cancel:
+    patch:
+      tags: [Donations]
+      summary: Cancel a donation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Cancelled donation
+  /donations/{id}/requests:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Donations]
+      summary: List requests for a donation owned by the caller
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Request list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+    post:
+      tags: [Donations]
+      summary: Legacy request creation endpoint
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequestInput'
+      responses:
+        '201':
+          description: Created request
+  /ngos/profile:
+    get:
+      tags: [NGO]
+      summary: Get the NGO profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: NGO profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/NgoProfile'
+    put:
+      tags: [NGO]
+      summary: Update the NGO profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                organizationName:
+                  type: string
+                registrationNumber:
+                  type: string
+                address:
+                  type: string
+                serviceArea:
+                  type: object
+                contactPerson:
+                  type: string
+      responses:
+        '200':
+          description: Updated profile
+  /ngos/verification:
+    post:
+      tags: [NGO]
+      summary: Submit NGO verification documents
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documents]
+              properties:
+                documents:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/VerificationDocumentInput'
+      responses:
+        '202':
+          description: Verification submitted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /ngos/verification-status:
+    get:
+      tags: [NGO]
+      summary: Get NGO verification status
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Verification status
+  /ngos/donations/nearby:
+    get:
+      tags: [NGO]
+      summary: List published donations nearby
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: latitude
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: longitude
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: radiusKm
+          in: query
+          schema:
+            type: number
+            default: 10
+        - name: pinCode
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nearby donations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /requests:
+    post:
+      tags: [Requests]
+      summary: Request a donation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequestInput'
+      responses:
+        '201':
+          description: Created request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request:
+                    $ref: '#/components/schemas/Request'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /requests/my:
+    get:
+      tags: [Requests]
+      summary: List the NGO's own requests
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Status'
+      responses:
+        '200':
+          description: Request list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+  /requests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Requests]
+      summary: Get a request
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Request
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /requests/{id}/approve:
+    patch:
+      tags: [Requests]
+      summary: Approve a request and allocate quantity
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Approved request
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /requests/{id}/reject:
+    patch:
+      tags: [Requests]
+      summary: Reject a request
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Rejected request
+  /requests/{id}/cancel:
+    patch:
+      tags: [Requests]
+      summary: Cancel a request and release allocation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Cancelled request
+  /pickups:
+    post:
+      tags: [Pickup and Distribution]
+      summary: Schedule a pickup
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePickupInput'
+      responses:
+        '201':
+          description: Scheduled pickup
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pickup:
+                    $ref: '#/components/schemas/Pickup'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /pickups/my:
+    get:
+      tags: [Pickup and Distribution]
+      summary: List the caller's pickups
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pickup list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+  /pickups/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Pickup and Distribution]
+      summary: Get a pickup
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pickup
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /pickups/{id}/confirm:
+    patch:
+      tags: [Pickup and Distribution]
+      summary: Confirm pickup readiness; NGO may add volunteer details
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                volunteerName:
+                  type: string
+                volunteerPhone:
+                  type: string
+                contactPerson:
+                  type: string
+                collectionInstructions:
+                  type: string
+      responses:
+        '200':
+          description: Confirmed pickup
+  /pickups/{id}/collect:
+    patch:
+      tags: [Pickup and Distribution]
+      summary: Record collection and quantity discrepancy
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actualCollectedQuantity]
+              properties:
+                actualCollectedQuantity:
+                  type: integer
+                  minimum: 1
+                expectedQuantity:
+                  type: integer
+                  minimum: 1
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Collected pickup
+  /pickups/{id}/complete:
+    patch:
+      tags: [Pickup and Distribution]
+      summary: Complete a pickup
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Completed pickup
+  /pickups/{id}/exception:
+    patch:
+      tags: [Pickup and Distribution]
+      summary: Record a pickup exception
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [MISSED_PICKUP, CANCELLED_PICKUP, DONOR_UNAVAILABLE, NGO_UNABLE_TO_COLLECT, SAFETY_REJECTED, ADDRESS_ISSUE, QUANTITY_MISMATCH, OTHER]
+                note:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: Pickup with recorded exception
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /distributions:
+    post:
+      tags: [Pickup and Distribution]
+      summary: Record a distribution
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDistributionInput'
+      responses:
+        '201':
+          description: Distribution recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [DISTRIBUTED]
+                  distribution:
+                    $ref: '#/components/schemas/Distribution'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /requests/{id}/pickup:
+    post:
+      tags: [Pickup and Distribution]
+      summary: Legacy pickup creation endpoint
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePickupInput'
+      responses:
+        '201':
+          description: Scheduled pickup
+  /complaints:
+    post:
+      tags: [Complaints]
+      summary: Open a safety complaint
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateComplaintInput'
+      responses:
+        '201':
+          description: Opened complaint
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  complaint:
+                    $ref: '#/components/schemas/Complaint'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /complaints/my:
+    get:
+      tags: [Complaints]
+      summary: List the reporter's complaints
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Complaint list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+  /complaints/mine:
+    get:
+      tags: [Complaints]
+      summary: Alias for /complaints/my
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Complaint list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+  /complaints/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Complaints]
+      summary: Get a complaint
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Complaint
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/ngos/{userId}/approve:
+    post:
+      tags: [Admin]
+      summary: Approve NGO verification
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: NGO approved
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/ngos/{userId}/reject:
+    post:
+      tags: [Admin]
+      summary: Reject NGO verification
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: NGO rejected
+  /admin/ngos/{userId}/suspend:
+    post:
+      tags: [Admin]
+      summary: Suspend an NGO
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: NGO suspended
+  /admin/ngos/{userId}/under-review:
+    post:
+      tags: [Admin]
+      summary: Move NGO verification under review
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: NGO verification under review
+  /admin/complaints:
+    get:
+      tags: [Admin]
+      summary: List complaints
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Status'
+      responses:
+        '200':
+          description: Complaint list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+  /admin/complaints/{id}/under-review:
+    post:
+      tags: [Admin]
+      summary: Move a complaint under review
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Complaint under review
+  /admin/complaints/{id}/resolve:
+    post:
+      tags: [Admin]
+      summary: Resolve a complaint and release any safety hold
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Complaint resolved
+  /admin/complaints/{id}/dismiss:
+    post:
+      tags: [Admin]
+      summary: Dismiss a complaint and release any safety hold
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Complaint dismissed
+  /admin/donations:
+    get:
+      tags: [Admin]
+      summary: List donations
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Status'
+      responses:
+        '200':
+          description: Donation list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+  /admin/reports:
+    get:
+      tags: [Admin]
+      summary: Get aggregate reports
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Aggregate report
+  /admin/audit-logs:
+    get:
+      tags: [Admin]
+      summary: List audit logs
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Audit log list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+  /uploads/image:
+    post:
+      tags: [Uploads]
+      summary: Upload a verified image
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Uploaded image
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Upload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /uploads/{storageKey}:
+    get:
+      tags: [Uploads]
+      summary: Read an uploaded image by storage key
+      parameters:
+        - name: storageKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Image bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /config/food-safety:
+    get:
+      tags: [Config and Notifications]
+      summary: Get food safety rule metadata and configured values
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Food safety configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoodSafetyConfig'
+  /notifications:
+    get:
+      tags: [Config and Notifications]
+      summary: List the caller's notifications
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Notification list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+  /notifications/{id}/read:
+    patch:
+      tags: [Config and Notifications]
+      summary: Mark one notification read
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Updated notification
+  /notifications/read-all:
+    post:
+      tags: [Config and Notifications]
+      summary: Mark all notifications read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated count
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Status:
+      name: status
+      in: query
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Role or ownership check failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: State conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: Service unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items: {}
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [DONOR, NGO, ADMIN]
+        accountStatus:
+          type: string
+          enum: [ACTIVE, SUSPENDED]
+        verificationStatus:
+          type: string
+          enum: [PENDING, UNDER_REVIEW, VERIFIED, REJECTED]
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken]
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          default: Bearer
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          default: Bearer
+    RegisterInput:
+      type: object
+      required: [name, email, password, role]
+      properties:
+        name:
+          type: string
+          minLength: 2
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [DONOR, NGO]
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    Donation:
+      type: object
+      properties:
+        id:
+          type: string
+        donorId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        quantity:
+          type: integer
+        remainingQuantity:
+          type: integer
+        unit:
+          type: string
+        category:
+          type: string
+        foodType:
+          type: string
+        location:
+          type: object
+        pinCode:
+          type: string
+        expiryDate:
+          type: string
+          format: date-time
+        pickupDeadline:
+          type: string
+          format: date-time
+        preparedAt:
+          type: string
+          format: date-time
+        declarationAccepted:
+          type: boolean
+        foodSafetyDeclaration:
+          type: object
+        status:
+          type: string
+        safetyHold:
+          type: boolean
+        safetyAssessment:
+          type: object
+        imageRefs:
+          type: array
+          items:
+            type: string
+    CreateDonationInput:
+      type: object
+      required: [title, description, quantity, unit, category, foodType, pinCode, expiryDate, pickupDeadline, declarationAccepted]
+      properties:
+        title:
+          type: string
+          minLength: 3
+        description:
+          type: string
+          minLength: 10
+        quantity:
+          type: integer
+          minimum: 1
+        unit:
+          type: string
+        category:
+          type: string
+        foodType:
+          type: string
+        location:
+          type: object
+        pinCode:
+          type: string
+          pattern: '^[1-9][0-9]{5}$'
+        preparedAt:
+          type: string
+          format: date-time
+        expiryDate:
+          type: string
+          format: date-time
+        pickupDeadline:
+          type: string
+          format: date-time
+        declarationAccepted:
+          type: boolean
+        foodSafetyDeclaration:
+          type: object
+        imageRefs:
+          type: array
+          items:
+            type: string
+    NgoProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        organizationName:
+          type: string
+        registrationNumber:
+          type: string
+        verificationStatus:
+          type: string
+        address:
+          type: string
+        serviceArea:
+          type: object
+    VerificationDocumentInput:
+      type: object
+      required: [type, storageKey]
+      properties:
+        type:
+          type: string
+          enum: [FSSAI_LICENSE, REGISTRATION_CERTIFICATE, ID_PROOF, OTHER]
+        storageKey:
+          type: string
+    Request:
+      type: object
+      properties:
+        id:
+          type: string
+        donationId:
+          type: string
+        ngoId:
+          type: string
+        requestedQuantity:
+          type: integer
+        approvedQuantity:
+          type: integer
+        status:
+          type: string
+        message:
+          type: string
+    CreateRequestInput:
+      type: object
+      required: [donationId, requestedQuantity]
+      properties:
+        donationId:
+          type: string
+        requestedQuantity:
+          type: integer
+          minimum: 1
+        message:
+          type: string
+    Pickup:
+      type: object
+      properties:
+        id:
+          type: string
+        requestId:
+          type: string
+        donationId:
+          type: string
+        status:
+          type: string
+        scheduledAt:
+          type: string
+          format: date-time
+        volunteerName:
+          type: string
+        volunteerPhone:
+          type: string
+        actualCollectedQuantity:
+          type: integer
+        quantityDiscrepancy:
+          type: integer
+    CreatePickupInput:
+      type: object
+      required: [requestId, scheduledAt]
+      properties:
+        requestId:
+          type: string
+        scheduledAt:
+          type: string
+          format: date-time
+        contactPerson:
+          type: string
+        collectionInstructions:
+          type: string
+    Distribution:
+      type: object
+      properties:
+        id:
+          type: string
+        requestId:
+          type: string
+        pickupId:
+          type: string
+        ngoId:
+          type: string
+        actualReceivedQuantity:
+          type: integer
+        actualDistributedQuantity:
+          type: integer
+        beneficiariesServed:
+          type: integer
+        remainingDistributionQuantity:
+          type: integer
+        location:
+          type: string
+        notes:
+          type: string
+        evidenceRefs:
+          type: array
+          items:
+            type: string
+    CreateDistributionInput:
+      type: object
+      required: [pickupId, actualReceivedQuantity, actualDistributedQuantity, beneficiariesServed]
+      properties:
+        pickupId:
+          type: string
+        actualReceivedQuantity:
+          type: integer
+          minimum: 1
+        actualDistributedQuantity:
+          type: integer
+          minimum: 1
+        beneficiariesServed:
+          type: integer
+          minimum: 1
+        location:
+          type: string
+        notes:
+          type: string
+        evidenceRefs:
+          type: array
+          items:
+            type: string
+    Complaint:
+      type: object
+      properties:
+        id:
+          type: string
+        reporterId:
+          type: string
+        reason:
+          type: string
+        description:
+          type: string
+        donationId:
+          type: string
+        ngoId:
+          type: string
+        status:
+          type: string
+        resolution:
+          type: string
+        auditHistory:
+          type: array
+          items:
+            type: object
+    CreateComplaintInput:
+      type: object
+      required: [reason, description]
+      properties:
+        reason:
+          type: string
+          enum: [SPOILED_FOOD, MISLABELLED_FOOD, UNSAFE_HANDLING, FAKE_NGO_ACCOUNT, MISREPRESENTATION, NO_PICKUP, OTHER]
+        description:
+          type: string
+          minLength: 10
+        donationId:
+          type: string
+        ngoId:
+          type: string
+        evidenceRefs:
+          type: array
+          items:
+            type: string
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+    Upload:
+      type: object
+      properties:
+        storageKey:
+          type: string
+        url:
+          type: string
+        mimeType:
+          type: string
+        size:
+          type: integer
+    FoodSafetyConfig:
+      type: object
+      properties:
+        source:
+          type: string
+        meta:
+          type: object
+        rules:
+          type: object
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: string
+        actorId:
+          type: string
+        actorRole:
+          type: string
+        action:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
+        note:
+          type: string
+        metadata:
+          type: object
+    ListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {}
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer

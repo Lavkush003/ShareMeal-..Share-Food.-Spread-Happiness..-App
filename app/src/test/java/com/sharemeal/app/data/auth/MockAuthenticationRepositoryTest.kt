@@ -2,9 +2,13 @@ package com.sharemeal.app.data.auth
 
 import com.sharemeal.app.core.common.AppError
 import com.sharemeal.app.core.common.AppResult
+import com.sharemeal.app.data.admin.MockNgoVerificationAdminService
+import com.sharemeal.app.domain.model.AccountStatus
 import com.sharemeal.app.domain.model.Address
 import com.sharemeal.app.domain.model.DonorCategory
 import com.sharemeal.app.domain.model.DonorRegistrationRequest
+import com.sharemeal.app.domain.model.DonorVerificationCategory
+import com.sharemeal.app.domain.model.DonorVerificationStatus
 import com.sharemeal.app.domain.model.NgoRegistrationRequest
 import com.sharemeal.app.domain.model.NgoVerificationStatus
 import com.sharemeal.app.domain.model.PasswordResetResult
@@ -88,7 +92,7 @@ class MockAuthenticationRepositoryTest {
     }
 
     @Test
-    fun `ngo registration starts with pending verification`() = runTest {
+    fun `ngo registration starts with verification not submitted`() = runTest {
         val harness = MockAuthTestHarness()
 
         val result = harness.authenticationRepository.registerNgo(
@@ -109,7 +113,67 @@ class MockAuthenticationRepositoryTest {
         assertTrue(result is AppResult.Success)
         val userResult = harness.userRepository.getCurrentUser()
         val user = (userResult as AppResult.Success).data
-        assertEquals(NgoVerificationStatus.PENDING, user.ngoProfile?.verificationStatus)
+        assertEquals(NgoVerificationStatus.NOT_SUBMITTED, user.ngoProfile?.verificationStatus)
+    }
+
+    @Test
+    fun `optional donor verification details are stored as pending declaration`() = runTest {
+        val harness = MockAuthTestHarness()
+
+        val result = harness.authenticationRepository.registerDonor(
+            DonorRegistrationRequest(
+                fullName = "Ravi Catering",
+                organizationName = "Ravi Caterers",
+                email = "ravi.catering@example.com",
+                mobile = "9876500002",
+                password = "ShareMeal123!",
+                category = DonorCategory.CATERING_SERVICE,
+                address = address,
+                verificationCategory = DonorVerificationCategory.CATERING_BUSINESS,
+                verificationDocumentInfo = "FSSAI license reference"
+            )
+        )
+
+        assertTrue(result is AppResult.Success)
+        val profile = (harness.userRepository.getCurrentUser() as AppResult.Success).data.donorProfile!!
+        assertEquals(DonorVerificationCategory.CATERING_BUSINESS, profile.verificationCategory)
+        assertEquals("FSSAI license reference", profile.verificationDocumentInfo)
+        assertEquals(DonorVerificationStatus.PENDING, profile.verificationStatus)
+    }
+
+    @Test
+    fun `suspended NGO cannot log in or restore a remembered session`() = runTest {
+        val harness = MockAuthTestHarness()
+        val login = harness.authenticationRepository.login(
+            email = "ngo@sharemeal.dev",
+            password = MockAccountSeeder.DemoPassword,
+            rememberSession = true
+        )
+        assertTrue(login is AppResult.Success)
+        val userId = (login as AppResult.Success).data.userId
+
+        val token = harness.adminVerifier.registerAdminToken("suspend-auth-test")
+        val service = MockNgoVerificationAdminService(harness.userRepository, harness.adminVerifier)
+        val suspension = service.suspend(token, userId, "Fraudulent documents")
+        assertTrue(suspension is AppResult.Success)
+        assertEquals(
+            AccountStatus.SUSPENDED,
+            (suspension as AppResult.Success).data.ngoProfile?.accountStatus
+        )
+
+        val blockedLogin = harness.authenticationRepository.login(
+            email = "ngo@sharemeal.dev",
+            password = MockAccountSeeder.DemoPassword,
+            rememberSession = true
+        )
+        assertTrue(blockedLogin is AppResult.Failure)
+        assertTrue((blockedLogin as AppResult.Failure).error is AppError.Forbidden)
+        assertNull(harness.sessionManager.session.value)
+
+        val restarted = newHarnessWithSharedData(harness)
+        val restored = restarted.authenticationRepository.restoreSession()
+        assertTrue(restored is AppResult.Success)
+        assertNull((restored as AppResult.Success).data)
     }
 
     @Test

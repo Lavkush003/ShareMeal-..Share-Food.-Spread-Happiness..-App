@@ -26,6 +26,18 @@ val mapboxPublicToken = localProperty("mapbox.public.token", "MAPBOX_PUBLIC_TOKE
 val mapProvider = localProperty("map.provider", "MAP_PROVIDER")
     .ifBlank { if (mapboxPublicToken.isBlank()) "ADDRESS_ONLY" else "MAPBOX" }
     .uppercase()
+val foodSafetyRuleSource = localProperty("safety.rule.source", "FOOD_SAFETY_RULE_SOURCE")
+    .ifBlank { "NONE_CONFIGURED" }
+val foodSafetyMaxHoursJson = localProperty("safety.max.hours.json", "FOOD_SAFETY_MAX_HOURS_JSON")
+    .ifBlank { "{}" }
+val foodSafetyBlockedTermsJson = localProperty(
+    "safety.blocked.terms.json",
+    "FOOD_SAFETY_BLOCKED_TERMS_JSON"
+).ifBlank { "[]" }
+val debugApiBaseUrl = localProperty("api.base.url.debug", "SHARE_MEAL_DEBUG_API_BASE_URL")
+    .ifBlank { "http://10.0.2.2:3000/api/" }
+val releaseApiBaseUrl = localProperty("api.base.url", "SHARE_MEAL_API_BASE_URL")
+    .ifBlank { "https://api.sharemeal.app/api/v1/" }
 
 android {
     namespace = "com.sharemeal.app"
@@ -49,19 +61,25 @@ android {
     buildTypes {
         debug {
             versionNameSuffix = "-debug"
-            buildConfigField("boolean", "USE_MOCK_DATA", "true")
-            buildConfigField("String", "API_BASE_URL", "\"https://api.sharemeal.app/api/v1/\"")
+            buildConfigField("boolean", "USE_MOCK_DATA", "false")
+            buildConfigField("String", "API_BASE_URL", quoted(debugApiBaseUrl))
             buildConfigField("String", "MAP_PROVIDER", quoted(mapProvider))
             buildConfigField("String", "MAPBOX_PUBLIC_TOKEN", quoted(mapboxPublicToken))
+            buildConfigField("String", "FOOD_SAFETY_RULE_SOURCE", quoted(foodSafetyRuleSource))
+            buildConfigField("String", "FOOD_SAFETY_MAX_HOURS_JSON", quoted(foodSafetyMaxHoursJson))
+            buildConfigField("String", "FOOD_SAFETY_BLOCKED_TERMS_JSON", quoted(foodSafetyBlockedTermsJson))
         }
         release {
             optimization {
                 enable = false
             }
             buildConfigField("boolean", "USE_MOCK_DATA", "false")
-            buildConfigField("String", "API_BASE_URL", "\"https://api.sharemeal.app/api/v1/\"")
+            buildConfigField("String", "API_BASE_URL", quoted(releaseApiBaseUrl))
             buildConfigField("String", "MAP_PROVIDER", quoted(mapProvider))
             buildConfigField("String", "MAPBOX_PUBLIC_TOKEN", quoted(mapboxPublicToken))
+            buildConfigField("String", "FOOD_SAFETY_RULE_SOURCE", quoted(foodSafetyRuleSource))
+            buildConfigField("String", "FOOD_SAFETY_MAX_HOURS_JSON", quoted(foodSafetyMaxHoursJson))
+            buildConfigField("String", "FOOD_SAFETY_BLOCKED_TERMS_JSON", quoted(foodSafetyBlockedTermsJson))
         }
     }
 
@@ -115,6 +133,7 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
+    implementation(libs.androidx.security.crypto)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 
@@ -128,6 +147,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.turbine)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.androidx.work.testing)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))

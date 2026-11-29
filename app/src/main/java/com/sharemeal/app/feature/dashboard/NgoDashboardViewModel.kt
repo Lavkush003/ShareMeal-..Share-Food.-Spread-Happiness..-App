@@ -7,7 +7,6 @@ import com.sharemeal.app.R
 import com.sharemeal.app.core.common.AppError
 import com.sharemeal.app.core.common.AppResult
 import com.sharemeal.app.domain.model.NgoDashboardStats
-import com.sharemeal.app.domain.model.NgoVerificationStatus
 import com.sharemeal.app.domain.model.User
 import com.sharemeal.app.domain.repository.NgoRepository
 import com.sharemeal.app.domain.repository.UserRepository
@@ -80,28 +79,6 @@ class NgoDashboardViewModel @Inject constructor(
                 fetchStats(user.id)
             }
             _uiState.update { it.copy(isRefreshing = false) }
-        }
-    }
-
-    fun toggleVerificationStatus() {
-        val user = _uiState.value.user ?: return
-        viewModelScope.launch {
-            when (val result = ngoRepository.toggleVerificationStatus(user.id)) {
-                is AppResult.Success -> {
-                    val status = result.data
-                    val info = if (status == NgoVerificationStatus.VERIFIED) {
-                        R.string.ngo_dev_verified_notice
-                    } else {
-                        R.string.ngo_dev_pending_notice
-                    }
-                    _uiState.update { it.copy(infoMessageRes = info) }
-                    userRepository.getCurrentUser()
-                }
-
-                is AppResult.Failure -> {
-                    _uiState.update { it.copy(errorMessageRes = result.error.messageRes()) }
-                }
-            }
         }
     }
 

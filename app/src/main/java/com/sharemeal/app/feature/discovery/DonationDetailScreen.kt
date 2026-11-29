@@ -79,6 +79,7 @@ import java.util.Date
 fun DonationDetailScreen(
     onBack: () -> Unit,
     onViewRequests: () -> Unit,
+    onReportSafety: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DonationDetailViewModel = hiltViewModel()
 ) {
@@ -125,7 +126,8 @@ fun DonationDetailScreen(
                     state = state,
                     innerPadding = innerPadding,
                     onRequestClick = { showRequestDialog = true },
-                    onViewRequests = onViewRequests
+                    onViewRequests = onViewRequests,
+                    onReportSafety = onReportSafety
                 )
             }
         }
@@ -152,7 +154,8 @@ private fun DonationDetailContent(
     state: DonationDetailUiState,
     innerPadding: PaddingValues,
     onRequestClick: () -> Unit,
-    onViewRequests: () -> Unit
+    onViewRequests: () -> Unit,
+    onReportSafety: (String) -> Unit
 ) {
     val donation = item.donation
     val locale = java.util.Locale.Builder()
@@ -382,6 +385,48 @@ private fun DonationDetailContent(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (state.safetyAssessment.isRequestBlocked) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    }
+                )
+            ) {
+                Column(modifier = Modifier.padding(Spacing.md)) {
+                    Text(
+                        text = stringResource(R.string.food_safety_warning_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.xs))
+                    if (state.safetyAssessment.warnings.isEmpty()) {
+                        Text(
+                            text = "No missing safety fields detected.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        state.safetyAssessment.warnings.forEach { warning ->
+                            Text(
+                                text = "• ${warning.message}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(Spacing.sm))
+                    Text(
+                        text = stringResource(R.string.food_safety_disclaimer),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    TextButton(onClick = { onReportSafety(donation.id) }) {
+                        Text(text = stringResource(R.string.food_safety_report_action))
+                    }
+                }
+            }
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(Spacing.lg)) {
@@ -394,7 +439,11 @@ private fun DonationDetailContent(
                         )
                         Spacer(modifier = Modifier.width(Spacing.sm))
                         Text(
-                            text = "Food Condition Declared Safe",
+                            text = if (donation.foodConditionDeclared) {
+                                "Donor Condition Declaration Provided"
+                            } else {
+                                "Donor Declaration Incomplete"
+                            },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.secondary
@@ -402,7 +451,7 @@ private fun DonationDetailContent(
                     }
                     Spacer(modifier = Modifier.height(Spacing.xs))
                     Text(
-                        text = "Donor has certified that this food was prepared under hygienic conditions and stored safely.",
+                        text = stringResource(R.string.food_safety_disclaimer),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

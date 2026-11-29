@@ -4,9 +4,11 @@ import com.sharemeal.app.core.common.AppError
 import com.sharemeal.app.core.common.AppResult
 import com.sharemeal.app.core.session.SessionManager
 import com.sharemeal.app.core.validation.AuthValidator
+import com.sharemeal.app.domain.model.AccountStatus
 import com.sharemeal.app.domain.model.AuthSession
 import com.sharemeal.app.domain.model.DonorProfile
 import com.sharemeal.app.domain.model.DonorRegistrationRequest
+import com.sharemeal.app.domain.model.DonorVerificationStatus
 import com.sharemeal.app.domain.model.NgoProfile
 import com.sharemeal.app.domain.model.NgoRegistrationRequest
 import com.sharemeal.app.domain.model.NgoVerificationStatus
@@ -39,7 +41,7 @@ class MockAuthenticationRepository @Inject constructor(
             accountStore.load().firstOrNull { it.user.id == restored.userId }
         }
 
-        if (account == null) {
+        if (account == null || account.user.isSuspended()) {
             sessionManager.clearSession()
             AppResult.Success(null)
         } else {
@@ -81,6 +83,12 @@ class MockAuthenticationRepository @Inject constructor(
                 AppError.Unauthorized("Invalid email or password.")
             )
         }
+        if (account.user.isSuspended()) {
+            sessionManager.clearSession()
+            return@safely AppResult.Failure(
+                AppError.Forbidden("This account is suspended. Contact support for details.")
+            )
+        }
 
         val session = AuthSession(
             userId = account.user.id,
@@ -115,7 +123,18 @@ class MockAuthenticationRepository @Inject constructor(
                     fullName = request.fullName.trim(),
                     organizationName = request.organizationName?.trim()?.takeIf(String::isNotEmpty),
                     category = request.category,
-                    address = request.address
+                    address = request.address,
+                    verificationCategory = request.verificationCategory,
+                    verificationDocumentInfo = request.verificationDocumentInfo
+                        ?.trim()
+                        ?.takeIf(String::isNotEmpty),
+                    verificationStatus = if (request.verificationCategory != null &&
+                        request.verificationDocumentInfo?.isNotBlank() == true
+                    ) {
+                        DonorVerificationStatus.PENDING
+                    } else {
+                        DonorVerificationStatus.NOT_SUBMITTED
+                    }
                 ),
                 createdAt = System.currentTimeMillis()
             )
@@ -165,7 +184,7 @@ class MockAuthenticationRepository @Inject constructor(
                     operatingArea = request.operatingArea.trim(),
                     estimatedDistributionCapacity = request.estimatedDistributionCapacity.trim(),
                     verificationDocumentInfo = request.verificationDocumentInfo.trim(),
-                    verificationStatus = NgoVerificationStatus.PENDING
+                    verificationStatus = NgoVerificationStatus.NOT_SUBMITTED
                 ),
                 createdAt = System.currentTimeMillis()
             )
@@ -200,6 +219,10 @@ class MockAuthenticationRepository @Inject constructor(
         sessionManager.clearSession()
         AppResult.Success(Unit)
     }
+
+    private fun User.isSuspended(): Boolean =
+        ngoProfile?.accountStatus == AccountStatus.SUSPENDED ||
+            donorProfile?.verificationStatus == DonorVerificationStatus.SUSPENDED
 
     private suspend fun <T> safely(
         block: suspend () -> AppResult<T>

@@ -3,6 +3,7 @@ package com.sharemeal.app.testutil
 import com.sharemeal.app.core.preferences.AppPreferencesRepository
 import com.sharemeal.app.core.security.InMemorySessionTokenStore
 import com.sharemeal.app.core.session.SessionManager
+import com.sharemeal.app.data.admin.MockAdminAuthorizationVerifier
 import com.sharemeal.app.data.auth.MockAccountLock
 import com.sharemeal.app.data.auth.MockAccountRecord
 import com.sharemeal.app.data.auth.MockAccountSeeder
@@ -57,6 +58,7 @@ class MockAuthTestHarness(
     private val accountLock = MockAccountLock()
     private val passwordHasher = MockPasswordHasher()
     private val seeder = MockAccountSeeder(accountStore, accountLock, passwordHasher)
+    val adminVerifier = MockAdminAuthorizationVerifier()
     val authenticationRepository = MockAuthenticationRepository(
         seeder = seeder,
         accountStore = accountStore,
@@ -68,7 +70,8 @@ class MockAuthTestHarness(
         seeder = seeder,
         accountStore = accountStore,
         accountLock = accountLock,
-        sessionManager = sessionManager
+        sessionManager = sessionManager,
+        adminAuthorizationVerifier = adminVerifier
     )
 }
 

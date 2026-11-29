@@ -7,13 +7,18 @@ import androidx.lifecycle.viewModelScope
 import com.sharemeal.app.R
 import com.sharemeal.app.core.common.AppError
 import com.sharemeal.app.core.common.AppResult
+import com.sharemeal.app.core.config.AppConfig
+import com.sharemeal.app.domain.model.AccountStatus
 import com.sharemeal.app.domain.model.DonationRequest
 import com.sharemeal.app.domain.model.FoodDiscoveryItem
 import com.sharemeal.app.domain.model.NgoVerificationStatus
 import com.sharemeal.app.domain.model.User
 import com.sharemeal.app.domain.repository.DonationRequestRepository
 import com.sharemeal.app.domain.repository.FoodDiscoveryRepository
+import com.sharemeal.app.domain.repository.SafetyReportRepository
 import com.sharemeal.app.domain.repository.UserRepository
+import com.sharemeal.app.domain.safety.FoodSafetyAssessment
+import com.sharemeal.app.domain.safety.FoodSafetyRules
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +37,12 @@ data class DonationDetailUiState(
     val requestSubmitted: Boolean = false,
     val submittedRequest: DonationRequest? = null,
     @StringRes val errorMessageRes: Int? = null,
-    val errorText: String? = null
+    val errorText: String? = null,
+    val safetyAssessment: FoodSafetyAssessment = FoodSafetyAssessment(
+        warnings = emptyList(),
+        isRequestBlocked = false,
+        ruleSource = "NONE_CONFIGURED"
+    )
 )
 
 @HiltViewModel
@@ -40,7 +50,9 @@ class DonationDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val foodDiscoveryRepository: FoodDiscoveryRepository,
     private val requestRepository: DonationRequestRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val safetyReportRepository: SafetyReportRepository,
+    private val appConfig: AppConfig
 ) : ViewModel() {
 
     private val donationId: String = checkNotNull(savedStateHandle["donationId"])
@@ -51,7 +63,24 @@ class DonationDetailViewModel @Inject constructor(
     init {
         loadDonationDetails()
         observeCurrentUser()
+        observeSafetyReports()
     }
+
+    private fun observeSafetyReports() {
+        viewModelScope.launch {
+            safetyReportRepository.reports.collect {
+                val donation = _uiState.value.item?.donation ?: return@collect
+                _uiState.update { state -> state.copy(safetyAssessment = assessmentFor(donation)) }
+            }
+        }
+    }
+
+    private fun assessmentFor(donation: com.sharemeal.app.domain.model.FoodDonation) =
+        FoodSafetyRules.assess(
+            donation = donation,
+            reports = safetyReportRepository.reports.value.filter { it.donationId == donation.id },
+            config = appConfig.foodSafetyConfig
+        )
 
     private fun observeCurrentUser() {
         viewModelScope.launch {
@@ -92,7 +121,8 @@ class DonationDetailViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             item = result.data,
-                            errorMessageRes = null
+                            errorMessageRes = null,
+                            safetyAssessment = assessmentFor(result.data.donation)
                         )
                     }
                 }
@@ -126,6 +156,16 @@ class DonationDetailViewModel @Inject constructor(
             }
             return
         }
+        if (state.currentUser?.ngoProfile?.accountStatus != AccountStatus.ACTIVE) {
+            _uiState.update { it.copy(errorText = "This NGO account is suspended.") }
+            return
+        }
+        if (state.safetyAssessment.isRequestBlocked) {
+            _uiState.update {
+                it.copy(errorText = "This donation is not available for requests under the current safety rules.")
+            }
+            return
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmittingRequest = true, errorText = null, errorMessageRes = null) }
@@ -136,7 +176,7 @@ class DonationDetailViewModel @Inject constructor(
                     peopleToServe = peopleToServe,
                     expectedPickupAt = expectedPickupAt,
                     notes = notes,
-                    idempotencyKey = "${state.currentUser?.id}-${donation.id}-$expectedPickupAt"
+                    idempotencyKey = "${state.currentUser.id}-${donation.id}-$expectedPickupAt"
                 )
             ) {
                 is AppResult.Success -> {

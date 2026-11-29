@@ -30,7 +30,8 @@ data class NotificationPreferences(
         AppNotificationType.DISTRIBUTION_CONFIRMED,
         AppNotificationType.DONATION_COMPLETED -> distributionConfirmation
         AppNotificationType.NGO_VERIFICATION_UPDATE -> ngoVerificationUpdate
-        AppNotificationType.SAFETY_ALERT -> safetyAlerts
+        AppNotificationType.SAFETY_ALERT,
+        AppNotificationType.SAFETY_REPORT_UPDATE -> safetyAlerts
     }
 
     fun withCategory(type: AppNotificationType, enabled: Boolean): NotificationPreferences = when (type) {
@@ -47,6 +48,7 @@ data class NotificationPreferences(
         AppNotificationType.DISTRIBUTION_CONFIRMED,
         AppNotificationType.DONATION_COMPLETED -> copy(distributionConfirmation = enabled)
         AppNotificationType.NGO_VERIFICATION_UPDATE -> copy(ngoVerificationUpdate = enabled)
-        AppNotificationType.SAFETY_ALERT -> copy(safetyAlerts = enabled)
+        AppNotificationType.SAFETY_ALERT,
+        AppNotificationType.SAFETY_REPORT_UPDATE -> copy(safetyAlerts = enabled)
     }
 }

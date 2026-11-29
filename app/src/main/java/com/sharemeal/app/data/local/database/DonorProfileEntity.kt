@@ -30,5 +30,8 @@ data class DonorProfileEntity(
     val city: String,
     val state: String,
     @ColumnInfo(name = "pin_code") val pinCode: String,
+    @ColumnInfo(name = "verification_category") val verificationCategory: String? = null,
+    @ColumnInfo(name = "verification_status") val verificationStatus: String = "NOT_SUBMITTED",
+    @ColumnInfo(name = "verification_document_info") val verificationDocumentInfo: String? = null,
     @Embedded(prefix = "sync_") val sync: SyncMetadata = SyncMetadata()
 )

@@ -355,9 +355,12 @@ private fun RequestDetailContent(
 
 @Composable
 private fun verificationLabel(status: NgoVerificationStatus): String = when (status) {
-    NgoVerificationStatus.VERIFIED -> stringResource(R.string.verification_verified)
+    NgoVerificationStatus.NOT_SUBMITTED -> stringResource(R.string.verification_not_submitted)
     NgoVerificationStatus.PENDING -> stringResource(R.string.verification_pending)
+    NgoVerificationStatus.UNDER_REVIEW -> stringResource(R.string.verification_under_review)
+    NgoVerificationStatus.VERIFIED -> stringResource(R.string.verification_verified)
     NgoVerificationStatus.REJECTED -> stringResource(R.string.verification_rejected)
+    NgoVerificationStatus.SUSPENDED -> stringResource(R.string.verification_suspended)
 }
 
 @Composable

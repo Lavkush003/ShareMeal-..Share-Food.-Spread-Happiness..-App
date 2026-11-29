@@ -179,6 +179,46 @@ interface ShareMealDao {
     @Query("DELETE FROM pending_sync WHERE operation_id = :operationId")
     suspend fun deletePendingOperation(operationId: String)
 
+    @Transaction
+    suspend fun clearCachedData() {
+        clearUsers()
+        clearDonorProfiles()
+        clearNgoProfiles()
+        clearDonations()
+        clearRequests()
+        clearPickups()
+        clearNotifications()
+        clearHistory()
+        clearPendingOperations()
+    }
+
+    @Query("DELETE FROM users")
+    suspend fun clearUsers()
+
+    @Query("DELETE FROM donor_profiles")
+    suspend fun clearDonorProfiles()
+
+    @Query("DELETE FROM ngo_profiles")
+    suspend fun clearNgoProfiles()
+
+    @Query("DELETE FROM food_donations")
+    suspend fun clearDonations()
+
+    @Query("DELETE FROM donation_requests")
+    suspend fun clearRequests()
+
+    @Query("DELETE FROM pickups")
+    suspend fun clearPickups()
+
+    @Query("DELETE FROM notifications")
+    suspend fun clearNotifications()
+
+    @Query("DELETE FROM donation_history")
+    suspend fun clearHistory()
+
+    @Query("DELETE FROM pending_sync")
+    suspend fun clearPendingOperations()
+
     @Query(
         "UPDATE food_donations SET sync_server_id = :serverId, sync_server_updated_at = :serverUpdatedAt, " +
             "sync_state = :syncState, sync_is_dirty = :isDirty, sync_last_error = :lastError WHERE id = :entityId"

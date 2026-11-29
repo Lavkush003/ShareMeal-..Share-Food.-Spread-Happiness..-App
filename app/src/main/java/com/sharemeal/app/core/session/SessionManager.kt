@@ -31,7 +31,10 @@ class SessionManager @Inject constructor(
             if (saved != null) {
                 val session = AuthSession(userId = saved.userId, role = saved.role)
                 _session.value = session
-                tokenStore.update(accessTokenFor(session.userId), null)
+                val existingToken = tokenStore.currentAccessToken()
+                if (existingToken.isNullOrBlank() || existingToken.startsWith("mock-access-token-")) {
+                    tokenStore.update(accessTokenFor(session.userId), null)
+                }
             }
             _isSessionRestored.value = true
         }
@@ -44,6 +47,22 @@ class SessionManager @Inject constructor(
     ) = mutex.withLock {
         _session.value = session
         tokenStore.update(accessTokenFor(session.userId), null)
+        if (rememberSession) {
+            preferences.saveSession(SavedSession(userId = session.userId, role = session.role))
+        } else {
+            preferences.clearSession()
+        }
+        _isSessionRestored.value = true
+    }
+
+    suspend fun persistRemoteSession(
+        session: AuthSession,
+        rememberSession: Boolean,
+        accessToken: String,
+        refreshToken: String
+    ) = mutex.withLock {
+        _session.value = session
+        tokenStore.update(accessToken, refreshToken)
         if (rememberSession) {
             preferences.saveSession(SavedSession(userId = session.userId, role = session.role))
         } else {

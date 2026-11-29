@@ -22,6 +22,7 @@ import com.sharemeal.app.core.session.SessionViewModel
 import com.sharemeal.app.core.ui.Spacing
 import com.sharemeal.app.core.ui.components.FeaturePlaceholderScreen
 import com.sharemeal.app.core.ui.components.MockModeBanner
+import com.sharemeal.app.domain.model.GeoPoint
 import com.sharemeal.app.domain.model.UserRole
 import com.sharemeal.app.feature.authentication.ForgotPasswordScreen
 import com.sharemeal.app.feature.authentication.LoginScreen
@@ -32,6 +33,10 @@ import com.sharemeal.app.feature.dashboard.NgoDashboardScreen
 import com.sharemeal.app.feature.discovery.DonationDetailScreen
 import com.sharemeal.app.feature.discovery.FoodDiscoveryScreen
 import com.sharemeal.app.feature.donation.FoodDonationScreen
+import com.sharemeal.app.feature.location.LocationPickerScreen
+import com.sharemeal.app.feature.maps.DonationMapScreen
+import com.sharemeal.app.feature.maps.LocationMapScreen
+import com.sharemeal.app.feature.notifications.NotificationPreferencesScreen
 import com.sharemeal.app.feature.notifications.NotificationsScreen
 import com.sharemeal.app.feature.offline.OfflineSettingsScreen
 import com.sharemeal.app.feature.offline.SyncStatusBanner
@@ -48,15 +53,31 @@ import com.sharemeal.app.feature.requests.RequestDetailScreen
 import com.sharemeal.app.feature.requests.RequestHistoryScreen
 import com.sharemeal.app.feature.registration.DonorRegistrationScreen
 import com.sharemeal.app.feature.registration.NgoRegistrationScreen
+import com.sharemeal.app.feature.safety.ReportSafetyScreen
+import com.sharemeal.app.feature.safety.SafetyReportsScreen
 import com.sharemeal.app.feature.splash.SplashDestination
 import com.sharemeal.app.feature.splash.SplashScreen
+import com.sharemeal.app.feature.verification.NgoVerificationScreen
 
 @Composable
 fun ShareMealApp(
     isMockMode: Boolean,
+    deepLinkRoute: String? = null,
+    onDeepLinkConsumed: () -> Unit = {},
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
+    val sessionViewModel: SessionViewModel = hiltViewModel()
+    val isSessionRestored by sessionViewModel.isSessionRestored.collectAsStateWithLifecycle()
+
+    LaunchedEffect(deepLinkRoute, isSessionRestored) {
+        if (deepLinkRoute == null || !isSessionRestored) return@LaunchedEffect
+        if (navController.currentDestination?.route != deepLinkRoute) {
+            navController.navigate(deepLinkRoute) { launchSingleTop = true }
+        }
+        onDeepLinkConsumed()
+    }
+
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -64,7 +85,7 @@ fun ShareMealApp(
         Box(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
-                startDestination = Routes.SPLASH,
+                startDestination = deepLinkRoute ?: Routes.SPLASH,
                 modifier = Modifier.fillMaxSize()
             ) {
                 composable(Routes.SPLASH) {
@@ -240,7 +261,24 @@ fun ShareMealApp(
                             onBack = { navController.popBackStack() },
                             onDonationSelected = {
                                 navController.navigate(Routes.donationDetailRoute(it))
-                            }
+                            },
+                            onChangeLocation = { navController.navigate(Routes.LOCATION_PICKER) },
+                            onOpenMap = { navController.navigate(Routes.DONATION_MAP) }
+                        )
+                    }
+                }
+
+                composable(Routes.DONATION_MAP) {
+                    SessionRoute(
+                        requiredRole = UserRole.NGO,
+                        navController = navController
+                    ) {
+                        DonationMapScreen(
+                            onBack = { navController.popBackStack() },
+                            onDonationSelected = {
+                                navController.navigate(Routes.donationDetailRoute(it))
+                            },
+                            onChangeLocation = { navController.navigate(Routes.LOCATION_PICKER) }
                         )
                     }
                 }
@@ -252,7 +290,10 @@ fun ShareMealApp(
                     ) {
                         DonationDetailScreen(
                             onBack = { navController.popBackStack() },
-                            onViewRequests = { navController.navigate(Routes.NGO_REQUESTS) }
+                            onViewRequests = { navController.navigate(Routes.NGO_REQUESTS) },
+                            onReportSafety = {
+                                navController.navigate(Routes.safetyReportAddRoute(it))
+                            }
                         )
                     }
                 }
@@ -446,7 +487,21 @@ fun ShareMealApp(
                             onBack = { navController.popBackStack() },
                             onNotificationSelected = {
                                 navController.navigate(Routes.requestDetailRoute(it))
+                            },
+                            onOpenPreferences = {
+                                navController.navigate(Routes.NOTIFICATION_PREFERENCES)
                             }
+                        )
+                    }
+                }
+
+                composable(Routes.NOTIFICATION_PREFERENCES) {
+                    SessionRoute(
+                        requiredRole = null,
+                        navController = navController
+                    ) {
+                        NotificationPreferencesScreen(
+                            onBack = { navController.popBackStack() }
                         )
                     }
                 }
@@ -460,7 +515,50 @@ fun ShareMealApp(
                             onBack = { navController.popBackStack() },
                             onLoggedOut = {
                                 navController.navigateToWelcomeAndClear()
+                            },
+                            onOpenVerification = {
+                                navController.navigate(Routes.NGO_VERIFICATION)
+                            },
+                            onOpenSafetyReports = {
+                                navController.navigate(Routes.SAFETY_REPORTS)
                             }
+                        )
+                    }
+                }
+
+                composable(Routes.NGO_VERIFICATION) {
+                    SessionRoute(
+                        requiredRole = UserRole.NGO,
+                        navController = navController
+                    ) {
+                        NgoVerificationScreen(onBack = { navController.popBackStack() })
+                    }
+                }
+
+                composable(Routes.SAFETY_REPORTS) {
+                    SessionRoute(
+                        requiredRole = null,
+                        navController = navController
+                    ) {
+                        SafetyReportsScreen(
+                            onBack = { navController.popBackStack() },
+                            onAddReport = {
+                                navController.navigate(Routes.safetyReportAddRoute())
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.SAFETY_REPORT_ADD) { backStackEntry ->
+                    SessionRoute(
+                        requiredRole = null,
+                        navController = navController
+                    ) {
+                        ReportSafetyScreen(
+                            onBack = { navController.popBackStack() },
+                            donationId = backStackEntry.arguments
+                                ?.getString(Routes.ARG_REPORT_DONATION_ID)
+                                ?.takeIf { it.isNotBlank() }
                         )
                     }
                 }
@@ -472,6 +570,54 @@ fun ShareMealApp(
                     ) {
                         OfflineSettingsScreen(
                             onBack = { navController.popBackStack() }
+                        )
+                    }
+                }
+
+                composable(Routes.LOCATION_PICKER) { backStackEntry ->
+                    SessionRoute(
+                        requiredRole = null,
+                        navController = navController
+                    ) {
+                        val latitude by backStackEntry.savedStateHandle
+                            .getStateFlow<Double?>(Routes.ARG_MAP_POINT_LAT, null)
+                            .collectAsStateWithLifecycle()
+                        val longitude by backStackEntry.savedStateHandle
+                            .getStateFlow<Double?>(Routes.ARG_MAP_POINT_LNG, null)
+                            .collectAsStateWithLifecycle()
+                        val mapPoint = if (latitude != null && longitude != null) {
+                            GeoPoint(latitude!!, longitude!!)
+                        } else {
+                            null
+                        }
+                        LocationPickerScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenMap = { navController.navigate(Routes.LOCATION_MAP) },
+                            mapPoint = mapPoint,
+                            onMapPointConsumed = {
+                                backStackEntry.savedStateHandle.remove<Double>(Routes.ARG_MAP_POINT_LAT)
+                                backStackEntry.savedStateHandle.remove<Double>(Routes.ARG_MAP_POINT_LNG)
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.LOCATION_MAP) {
+                    SessionRoute(
+                        requiredRole = null,
+                        navController = navController
+                    ) {
+                        LocationMapScreen(
+                            onBack = { navController.popBackStack() },
+                            onConfirm = { point ->
+                                navController.previousBackStackEntry
+                                    ?.savedStateHandle
+                                    ?.set(Routes.ARG_MAP_POINT_LAT, point.latitude)
+                                navController.previousBackStackEntry
+                                    ?.savedStateHandle
+                                    ?.set(Routes.ARG_MAP_POINT_LNG, point.longitude)
+                                navController.popBackStack()
+                            }
                         )
                     }
                 }

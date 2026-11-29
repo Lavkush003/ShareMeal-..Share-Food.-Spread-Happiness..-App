@@ -62,6 +62,8 @@ import com.sharemeal.app.domain.model.UserRole
 fun ProfileScreen(
     onBack: () -> Unit,
     onLoggedOut: () -> Unit,
+    onOpenVerification: () -> Unit,
+    onOpenSafetyReports: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
@@ -117,7 +119,9 @@ fun ProfileScreen(
                     onStartEditing = viewModel::startEditing,
                     onCancelEditing = viewModel::cancelEditing,
                     onSave = viewModel::saveProfile,
-                    onLogout = viewModel::logout
+                    onLogout = viewModel::logout,
+                    onOpenVerification = onOpenVerification,
+                    onOpenSafetyReports = onOpenSafetyReports
                 )
             }
         }
@@ -134,7 +138,9 @@ private fun ProfileContent(
     onStartEditing: () -> Unit,
     onCancelEditing: () -> Unit,
     onSave: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onOpenVerification: () -> Unit,
+    onOpenSafetyReports: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -428,12 +434,43 @@ private fun ProfileContent(
                             label = stringResource(R.string.profile_verification_document),
                             value = ngoProfile.verificationDocumentInfo
                         )
-                        if (ngoProfile.verificationStatus == NgoVerificationStatus.PENDING) {
+                        ngoProfile.verificationRejectionReason?.takeIf { it.isNotBlank() }?.let { reason ->
+                            Spacer(modifier = Modifier.height(Spacing.md))
+                            ProfileDetailRow(
+                                label = stringResource(R.string.profile_verification_rejection_reason),
+                                value = reason
+                            )
+                        }
+                        if (ngoProfile.verificationStatus == NgoVerificationStatus.PENDING ||
+                            ngoProfile.verificationStatus == NgoVerificationStatus.UNDER_REVIEW
+                        ) {
                             Spacer(modifier = Modifier.height(Spacing.md))
                             InfoBanner(
                                 message = stringResource(R.string.profile_verification_pending_note)
                             )
                         }
+                        Spacer(modifier = Modifier.height(Spacing.md))
+                        ShareMealOutlinedButton(
+                            text = stringResource(
+                                if (ngoProfile.verificationStatus == NgoVerificationStatus.VERIFIED) {
+                                    R.string.profile_verification_submit
+                                } else {
+                                    R.string.profile_verification_resubmit
+                                }
+                            ),
+                            onClick = onOpenVerification
+                        )
+                    }
+                }
+            }
+
+            user.donorProfile?.verificationCategory?.let { category ->
+                item { SectionHeader(title = stringResource(R.string.donor_verification_optional)) }
+                item {
+                    ProfileCard {
+                        ProfileDetailRow(label = stringResource(R.string.profile_category), value = category.name)
+                        Spacer(modifier = Modifier.height(Spacing.sm))
+                        InfoBanner(message = stringResource(R.string.donor_verification_note))
                     }
                 }
             }
@@ -443,6 +480,13 @@ private fun ProfileContent(
                     text = stringResource(R.string.action_edit),
                     onClick = onStartEditing,
                     icon = Icons.Rounded.Edit,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item {
+                ShareMealOutlinedButton(
+                    text = stringResource(R.string.safety_reports_title),
+                    onClick = onOpenSafetyReports,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -561,15 +605,18 @@ private fun VerificationRow(status: NgoVerificationStatus) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f)
         )
-        val containerColor = when (status) {
-            NgoVerificationStatus.PENDING -> MaterialTheme.colorScheme.tertiaryContainer
-            NgoVerificationStatus.VERIFIED -> MaterialTheme.colorScheme.secondaryContainer
-            NgoVerificationStatus.REJECTED -> MaterialTheme.colorScheme.errorContainer
+        val isVerified = status == NgoVerificationStatus.VERIFIED
+        val isBlocked = status == NgoVerificationStatus.REJECTED ||
+            status == NgoVerificationStatus.SUSPENDED
+        val containerColor = when {
+            isVerified -> MaterialTheme.colorScheme.secondaryContainer
+            isBlocked -> MaterialTheme.colorScheme.errorContainer
+            else -> MaterialTheme.colorScheme.tertiaryContainer
         }
-        val contentColor = when (status) {
-            NgoVerificationStatus.PENDING -> MaterialTheme.colorScheme.onTertiaryContainer
-            NgoVerificationStatus.VERIFIED -> MaterialTheme.colorScheme.onSecondaryContainer
-            NgoVerificationStatus.REJECTED -> MaterialTheme.colorScheme.onErrorContainer
+        val contentColor = when {
+            isVerified -> MaterialTheme.colorScheme.onSecondaryContainer
+            isBlocked -> MaterialTheme.colorScheme.onErrorContainer
+            else -> MaterialTheme.colorScheme.onTertiaryContainer
         }
         StatusChip(
             label = stringResource(status.labelRes()),
@@ -581,7 +628,10 @@ private fun VerificationRow(status: NgoVerificationStatus) {
 
 @StringRes
 private fun NgoVerificationStatus.labelRes(): Int = when (this) {
+    NgoVerificationStatus.NOT_SUBMITTED -> R.string.verification_not_submitted
     NgoVerificationStatus.PENDING -> R.string.verification_pending
+    NgoVerificationStatus.UNDER_REVIEW -> R.string.verification_under_review
     NgoVerificationStatus.VERIFIED -> R.string.verification_verified
     NgoVerificationStatus.REJECTED -> R.string.verification_rejected
+    NgoVerificationStatus.SUSPENDED -> R.string.verification_suspended
 }

@@ -2,10 +2,13 @@ package com.sharemeal.app.data.local.database
 
 import com.sharemeal.app.core.media.ImageReference
 import com.sharemeal.app.domain.model.Address
+import com.sharemeal.app.domain.model.AccountStatus
 import com.sharemeal.app.domain.model.AppNotification
 import com.sharemeal.app.domain.model.AppNotificationType
 import com.sharemeal.app.domain.model.DonorCategory
 import com.sharemeal.app.domain.model.DonorProfile
+import com.sharemeal.app.domain.model.DonorVerificationCategory
+import com.sharemeal.app.domain.model.DonorVerificationStatus
 import com.sharemeal.app.domain.model.DonationDraft
 import com.sharemeal.app.domain.model.DonationQuantityUnit
 import com.sharemeal.app.domain.model.DonationRequest
@@ -32,6 +35,8 @@ import com.sharemeal.app.domain.model.WorkflowStage
 import java.util.UUID
 
 object RoomEntityMapper {
+
+    private val converters = RoomConverters()
 
     fun toDomain(entity: UserWithProfiles): User = User(
         id = entity.user.id,
@@ -63,6 +68,9 @@ object RoomEntityMapper {
         city = profile.address.city,
         state = profile.address.state,
         pinCode = profile.address.pinCode,
+        verificationCategory = profile.verificationCategory?.name,
+        verificationStatus = profile.verificationStatus.name,
+        verificationDocumentInfo = profile.verificationDocumentInfo,
         sync = synced(userId)
     )
 
@@ -75,7 +83,14 @@ object RoomEntityMapper {
             city = entity.city,
             state = entity.state,
             pinCode = entity.pinCode
-        )
+        ),
+        verificationCategory = entity.verificationCategory
+            ?.let { enumValue<DonorVerificationCategory>(it, DonorVerificationCategory.RESTAURANT) },
+        verificationStatus = enumValue(
+            entity.verificationStatus,
+            DonorVerificationStatus.NOT_SUBMITTED
+        ),
+        verificationDocumentInfo = entity.verificationDocumentInfo
     )
 
     fun toEntity(userId: String, profile: NgoProfile): NgoProfileEntity = NgoProfileEntity(
@@ -91,6 +106,11 @@ object RoomEntityMapper {
         estimatedDistributionCapacity = profile.estimatedDistributionCapacity,
         verificationDocumentInfo = profile.verificationDocumentInfo,
         verificationStatus = profile.verificationStatus.name,
+        verificationDocuments = converters.imageListToJson(profile.verificationDocuments),
+        verificationRejectionReason = profile.verificationRejectionReason,
+        verificationSubmittedAt = profile.verificationSubmittedAt,
+        verificationReviewedAt = profile.verificationReviewedAt,
+        accountStatus = profile.accountStatus.name,
         sync = synced(userId)
     )
 
@@ -107,7 +127,15 @@ object RoomEntityMapper {
         operatingArea = entity.operatingArea,
         estimatedDistributionCapacity = entity.estimatedDistributionCapacity,
         verificationDocumentInfo = entity.verificationDocumentInfo,
-        verificationStatus = enumValue(entity.verificationStatus, NgoVerificationStatus.PENDING)
+        verificationStatus = enumValue(
+            entity.verificationStatus,
+            NgoVerificationStatus.NOT_SUBMITTED
+        ),
+        verificationDocuments = converters.jsonToImageList(entity.verificationDocuments),
+        verificationRejectionReason = entity.verificationRejectionReason,
+        verificationSubmittedAt = entity.verificationSubmittedAt,
+        verificationReviewedAt = entity.verificationReviewedAt,
+        accountStatus = enumValue(entity.accountStatus, AccountStatus.ACTIVE)
     )
 
     fun toDomain(entity: FoodDonationEntity): FoodDonation = FoodDonation(

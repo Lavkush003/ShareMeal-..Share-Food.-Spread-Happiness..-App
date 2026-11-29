@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -39,6 +40,7 @@ import java.util.Locale
 fun NotificationsScreen(
     onBack: () -> Unit,
     onNotificationSelected: (String) -> Unit,
+    onOpenPreferences: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: NotificationsViewModel = hiltViewModel()
 ) {
@@ -56,6 +58,12 @@ fun NotificationsScreen(
                         Icon(
                             imageVector = Icons.Rounded.DoneAll,
                             contentDescription = stringResource(R.string.notifications_mark_all)
+                        )
+                    }
+                    IconButton(onClick = onOpenPreferences) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.notification_preferences_title)
                         )
                     }
                 }

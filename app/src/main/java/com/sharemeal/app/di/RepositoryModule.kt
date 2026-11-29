@@ -12,6 +12,19 @@ import com.sharemeal.app.core.location.LocationProvider
 import com.sharemeal.app.core.media.ImageRepository
 import com.sharemeal.app.core.preferences.AppPreferencesRepository
 import com.sharemeal.app.core.preferences.DataStoreAppPreferencesRepository
+import com.sharemeal.app.data.api.ApiAuthenticationRepository
+import com.sharemeal.app.data.api.ApiDonationRepository
+import com.sharemeal.app.data.api.ApiDonationRequestRepository
+import com.sharemeal.app.data.api.ApiFoodDiscoveryRepository
+import com.sharemeal.app.data.api.ApiNgoRepository
+import com.sharemeal.app.data.api.ApiNotificationRepository
+import com.sharemeal.app.data.api.ApiPickupRepository
+import com.sharemeal.app.data.api.ApiSafetyReportRepository
+import com.sharemeal.app.data.api.ApiUserRepository
+import com.sharemeal.app.data.admin.MockAdminAuthorizationVerifier
+import com.sharemeal.app.data.admin.MockContentModerationService
+import com.sharemeal.app.data.admin.MockNgoVerificationAdminService
+import com.sharemeal.app.data.admin.MockSafetyReportAdminService
 import com.sharemeal.app.data.auth.DataStoreMockAccountStore
 import com.sharemeal.app.data.auth.MockAccountStore
 import com.sharemeal.app.data.auth.MockAuthenticationRepository
@@ -27,8 +40,14 @@ import com.sharemeal.app.data.pickup.MockPickupRepository
 import com.sharemeal.app.data.pickup.UnavailablePickupRepository
 import com.sharemeal.app.data.request.MockDonationRequestRepository
 import com.sharemeal.app.data.request.UnavailableDonationRequestRepository
+import com.sharemeal.app.data.safety.MockSafetyReportRepository
+import com.sharemeal.app.data.safety.UnavailableSafetyReportRepository
 import com.sharemeal.app.data.user.MockUserRepository
 import com.sharemeal.app.data.user.UnavailableUserRepository
+import com.sharemeal.app.domain.admin.AdminAuthorizationVerifier
+import com.sharemeal.app.domain.admin.ContentModerationService
+import com.sharemeal.app.domain.admin.NgoVerificationAdminService
+import com.sharemeal.app.domain.admin.SafetyReportAdminService
 import com.sharemeal.app.domain.repository.AuthenticationRepository
 import com.sharemeal.app.data.offline.RoomDonationDraftRepository
 import com.sharemeal.app.domain.repository.DonationDraftRepository
@@ -37,6 +56,7 @@ import com.sharemeal.app.domain.repository.DonationRequestRepository
 import com.sharemeal.app.domain.repository.NotificationPreferencesRepository
 import com.sharemeal.app.domain.repository.NotificationRepository
 import com.sharemeal.app.domain.repository.PickupRepository
+import com.sharemeal.app.domain.repository.SafetyReportRepository
 import com.sharemeal.app.domain.repository.SearchLocationRepository
 import com.sharemeal.app.domain.repository.UserRepository
 import dagger.Binds
@@ -109,6 +129,30 @@ abstract class RepositoryModule {
     abstract fun bindPushNotificationProvider(
         implementation: NoOpPushNotificationProvider
     ): PushNotificationProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindAdminAuthorizationVerifier(
+        implementation: MockAdminAuthorizationVerifier
+    ): AdminAuthorizationVerifier
+
+    @Binds
+    @Singleton
+    abstract fun bindNgoVerificationAdminService(
+        implementation: MockNgoVerificationAdminService
+    ): NgoVerificationAdminService
+
+    @Binds
+    @Singleton
+    abstract fun bindContentModerationService(
+        implementation: MockContentModerationService
+    ): ContentModerationService
+
+    @Binds
+    @Singleton
+    abstract fun bindSafetyReportAdminService(
+        implementation: MockSafetyReportAdminService
+    ): SafetyReportAdminService
 }
 
 @Module
@@ -120,63 +164,71 @@ object RepositoryProviderModule {
     fun provideAuthenticationRepository(
         appConfig: AppConfig,
         mock: MockAuthenticationRepository,
-        unavailable: UnavailableAuthenticationRepository
-    ): AuthenticationRepository = if (appConfig.isMockMode) mock else unavailable
+        api: ApiAuthenticationRepository
+    ): AuthenticationRepository = if (appConfig.isMockMode) mock else api
 
     @Provides
     @Singleton
     fun provideUserRepository(
         appConfig: AppConfig,
         queued: com.sharemeal.app.data.offline.QueuedUserRepository,
-        unavailable: UnavailableUserRepository
-    ): UserRepository = if (appConfig.isMockMode) queued else unavailable
+        api: ApiUserRepository
+    ): UserRepository = if (appConfig.isMockMode) queued else api
 
     @Provides
     @Singleton
     fun provideDonationRepository(
         appConfig: AppConfig,
         queued: com.sharemeal.app.data.offline.QueuedDonationRepository,
-        unavailable: UnavailableDonationRepository
-    ): DonationRepository = if (appConfig.isMockMode) queued else unavailable
+        api: ApiDonationRepository
+    ): DonationRepository = if (appConfig.isMockMode) queued else api
 
     @Provides
     @Singleton
     fun provideNgoRepository(
         appConfig: AppConfig,
         mock: com.sharemeal.app.data.ngo.MockNgoRepository,
-        unavailable: com.sharemeal.app.data.ngo.UnavailableNgoRepository
-    ): com.sharemeal.app.domain.repository.NgoRepository = if (appConfig.isMockMode) mock else unavailable
+        api: ApiNgoRepository
+    ): com.sharemeal.app.domain.repository.NgoRepository = if (appConfig.isMockMode) mock else api
 
     @Provides
     @Singleton
     fun provideFoodDiscoveryRepository(
         appConfig: AppConfig,
         networkAware: com.sharemeal.app.data.offline.NetworkAwareFoodDiscoveryRepository,
-        cached: com.sharemeal.app.data.offline.CachedFoodDiscoveryRepository
+        api: ApiFoodDiscoveryRepository
     ): com.sharemeal.app.domain.repository.FoodDiscoveryRepository =
-        if (appConfig.isMockMode) networkAware else cached
+        if (appConfig.isMockMode) networkAware else api
 
     @Provides
     @Singleton
     fun provideDonationRequestRepository(
         appConfig: AppConfig,
         queued: com.sharemeal.app.data.offline.QueuedDonationRequestRepository,
-        unavailable: UnavailableDonationRequestRepository
-    ): DonationRequestRepository = if (appConfig.isMockMode) queued else unavailable
+        api: ApiDonationRequestRepository
+    ): DonationRequestRepository = if (appConfig.isMockMode) queued else api
 
     @Provides
     @Singleton
     fun providePickupRepository(
         appConfig: AppConfig,
         queued: com.sharemeal.app.data.offline.QueuedPickupRepository,
-        unavailable: UnavailablePickupRepository
-    ): PickupRepository = if (appConfig.isMockMode) queued else unavailable
+        api: ApiPickupRepository
+    ): PickupRepository = if (appConfig.isMockMode) queued else api
 
     @Provides
     @Singleton
     fun provideNotificationRepository(
         appConfig: AppConfig,
         mock: MockNotificationRepository,
-        unavailable: UnavailableNotificationRepository
-    ): NotificationRepository = if (appConfig.isMockMode) mock else unavailable
+        api: ApiNotificationRepository
+    ): NotificationRepository = if (appConfig.isMockMode) mock else api
+
+    @Provides
+    @Singleton
+    fun provideSafetyReportRepository(
+        appConfig: AppConfig,
+        mock: MockSafetyReportRepository,
+        api: ApiSafetyReportRepository
+    ): SafetyReportRepository = if (appConfig.isMockMode) mock else api
 }

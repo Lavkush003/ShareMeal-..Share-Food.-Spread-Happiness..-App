@@ -22,8 +22,9 @@ object NotificationTargets {
         AppNotificationType.PICKUP_EXCEPTION -> notification.requestId
             ?.let(Routes::pickupDetailRoute)
             ?: Routes.NOTIFICATIONS
-        AppNotificationType.NGO_VERIFICATION_UPDATE -> Routes.PROFILE
+        AppNotificationType.NGO_VERIFICATION_UPDATE -> Routes.NGO_VERIFICATION
         AppNotificationType.SAFETY_ALERT -> Routes.NOTIFICATIONS
+        AppNotificationType.SAFETY_REPORT_UPDATE -> Routes.SAFETY_REPORTS
     }
 }
 

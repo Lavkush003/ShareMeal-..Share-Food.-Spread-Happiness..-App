@@ -21,6 +21,8 @@ class InMemorySessionTokenStore @Inject constructor() : SessionTokenStore {
 
     override fun currentAccessToken(): String? = _accessToken.value
 
+    override fun currentRefreshToken(): String? = refreshToken
+
     override fun clear() {
         _accessToken.value = null
         refreshToken = null

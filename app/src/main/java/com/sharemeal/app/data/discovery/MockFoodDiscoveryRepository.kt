@@ -42,7 +42,7 @@ class MockFoodDiscoveryRepository @Inject constructor(
                 )
                 FoodDiscoveryItem(
                     donation = donation,
-                    donorName = donation.contactPerson.ifBlank { "Verified Donor" },
+                    donorName = donation.contactPerson.ifBlank { "Donor" },
                     distanceKm = distance,
                     mapLocation = NearbyDiscovery.mapLocation(donation)
                 )
@@ -62,7 +62,7 @@ class MockFoodDiscoveryRepository @Inject constructor(
         val distance = calculateDistanceKm(donation, center, user?.address?.city)
         val item = FoodDiscoveryItem(
             donation = donation,
-            donorName = donation.contactPerson.ifBlank { "Verified Donor" },
+            donorName = donation.contactPerson.ifBlank { "Donor" },
             distanceKm = distance,
             mapLocation = NearbyDiscovery.mapLocation(donation)
         )
@@ -77,7 +77,7 @@ class MockFoodDiscoveryRepository @Inject constructor(
             .map { donation ->
                 FoodDiscoveryItem(
                     donation = donation,
-                    donorName = donation.contactPerson.ifBlank { "Verified Donor" },
+                    donorName = donation.contactPerson.ifBlank { "Donor" },
                     distanceKm = calculateDistanceKm(donation, center, user?.address?.city),
                     mapLocation = NearbyDiscovery.mapLocation(donation)
                 )

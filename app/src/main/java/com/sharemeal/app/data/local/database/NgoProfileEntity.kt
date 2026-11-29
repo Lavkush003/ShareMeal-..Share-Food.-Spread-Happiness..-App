@@ -34,5 +34,10 @@ data class NgoProfileEntity(
     @ColumnInfo(name = "estimated_distribution_capacity") val estimatedDistributionCapacity: String,
     @ColumnInfo(name = "verification_document_info") val verificationDocumentInfo: String,
     @ColumnInfo(name = "verification_status") val verificationStatus: String,
+    @ColumnInfo(name = "verification_documents") val verificationDocuments: String = "[]",
+    @ColumnInfo(name = "verification_rejection_reason") val verificationRejectionReason: String? = null,
+    @ColumnInfo(name = "verification_submitted_at") val verificationSubmittedAt: Long? = null,
+    @ColumnInfo(name = "verification_reviewed_at") val verificationReviewedAt: Long? = null,
+    @ColumnInfo(name = "account_status") val accountStatus: String = "ACTIVE",
     @Embedded(prefix = "sync_") val sync: SyncMetadata = SyncMetadata()
 )

@@ -33,8 +33,19 @@ object Routes {
     const val REQUEST_HISTORY = "request/history"
 
     const val NOTIFICATIONS = "notifications"
+    const val NOTIFICATION_PREFERENCES = "notifications/preferences"
     const val PROFILE = "profile"
+    const val NGO_VERIFICATION = "ngo/verification"
+    const val SAFETY_REPORTS = "safety/reports"
+    const val ARG_REPORT_DONATION_ID = "reportDonationId"
+    const val SAFETY_REPORT_ADD = "safety/reports/add?donationId={$ARG_REPORT_DONATION_ID}"
     const val SETTINGS = "settings"
+
+    const val LOCATION_PICKER = "location/picker"
+    const val LOCATION_MAP = "location/map"
+    const val DONATION_MAP = "donations/map"
+    const val ARG_MAP_POINT_LAT = "mapPointLat"
+    const val ARG_MAP_POINT_LNG = "mapPointLng"
 
     const val ARG_PICKUP_MODE = "pickupMode"
     const val ARG_PICKUP_ACTION = "pickupAction"
@@ -55,4 +66,11 @@ object Routes {
 
     fun pickupActionRoute(action: String, requestId: String): String =
         "pickup/action/$action/$requestId"
+
+    fun safetyReportAddRoute(donationId: String? = null): String =
+        if (donationId.isNullOrBlank()) {
+            "safety/reports/add?donationId="
+        } else {
+            "safety/reports/add?donationId=$donationId"
+        }
 }

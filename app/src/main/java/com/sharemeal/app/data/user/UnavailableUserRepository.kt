@@ -2,6 +2,10 @@ package com.sharemeal.app.data.user
 
 import com.sharemeal.app.core.common.AppError
 import com.sharemeal.app.core.common.AppResult
+import com.sharemeal.app.domain.admin.AdminAccessToken
+import com.sharemeal.app.domain.model.AccountStatus
+import com.sharemeal.app.domain.model.NgoVerificationStatus
+import com.sharemeal.app.domain.model.NgoVerificationSubmission
 import com.sharemeal.app.domain.model.ProfileUpdate
 import com.sharemeal.app.domain.model.User
 import com.sharemeal.app.domain.repository.UserRepository
@@ -23,9 +27,18 @@ class UnavailableUserRepository @Inject constructor() : UserRepository {
 
     override suspend fun updateProfile(update: ProfileUpdate): AppResult<User> = backendUnavailable()
 
-    override suspend fun setNgoVerificationStatus(
+    override suspend fun submitNgoVerification(
         userId: String,
-        status: com.sharemeal.app.domain.model.NgoVerificationStatus
+        submission: NgoVerificationSubmission
+    ): AppResult<User> = backendUnavailable()
+
+    override suspend fun setNgoVerificationStatus(
+        adminToken: AdminAccessToken?,
+        userId: String,
+        status: NgoVerificationStatus,
+        rejectionReason: String?,
+        accountStatus: AccountStatus?,
+        reviewedAt: Long?
     ): AppResult<User> = backendUnavailable()
 
     private fun <T> backendUnavailable(): AppResult<T> = AppResult.Failure(

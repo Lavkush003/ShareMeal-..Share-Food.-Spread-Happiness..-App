@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sharemeal.app.R
 import com.sharemeal.app.core.common.AppError
+import com.sharemeal.app.core.common.AppResult
 import com.sharemeal.app.domain.model.FoodDiscoveryItem
 import com.sharemeal.app.domain.model.FoodDiscoveryQuery
 import com.sharemeal.app.domain.repository.FoodDiscoveryRepository
+import com.sharemeal.app.domain.repository.SearchLocationRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,13 +23,16 @@ data class FoodDiscoveryUiState(
     val isRefreshing: Boolean = false,
     val query: FoodDiscoveryQuery = FoodDiscoveryQuery(),
     val items: List<FoodDiscoveryItem> = emptyList(),
+    val locationLabel: String? = null,
+    val radiusKm: Double = 10.0,
     val activeFilterCount: Int = 0,
     @StringRes val errorMessageRes: Int? = null
 )
 
 @HiltViewModel
 class FoodDiscoveryViewModel @Inject constructor(
-    private val foodDiscoveryRepository: FoodDiscoveryRepository
+    private val foodDiscoveryRepository: FoodDiscoveryRepository,
+    private val searchLocationRepository: SearchLocationRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FoodDiscoveryUiState())
@@ -35,6 +40,26 @@ class FoodDiscoveryViewModel @Inject constructor(
 
     init {
         observeDiscoveryItems()
+        observeSearchLocation()
+    }
+
+    private fun observeSearchLocation() {
+        viewModelScope.launch {
+            searchLocationRepository.selectedLocation.collect { location ->
+                _uiState.update {
+                    it.copy(
+                        locationLabel = location?.label,
+                        radiusKm = location?.radiusKm ?: it.radiusKm
+                    )
+                }
+                updateQuery(
+                    _uiState.value.query.copy(
+                        center = location?.point,
+                        maxDistanceKm = location?.radiusKm
+                    )
+                )
+            }
+        }
     }
 
     private fun observeDiscoveryItems() {
@@ -70,10 +95,23 @@ class FoodDiscoveryViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true, errorMessageRes = null) }
             val result = foodDiscoveryRepository.refresh()
-            if (result is com.sharemeal.app.core.common.AppResult.Failure) {
+            if (result is AppResult.Failure) {
                 _uiState.update { it.copy(errorMessageRes = result.error.messageRes()) }
             }
             applyFilters(_uiState.value.query)
+            _uiState.update { it.copy(isRefreshing = false) }
+        }
+    }
+
+    fun refreshLocation() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true, errorMessageRes = null) }
+            when (val result = searchLocationRepository.useCurrentLocation()) {
+                is AppResult.Success -> Unit
+                is AppResult.Failure -> _uiState.update {
+                    it.copy(errorMessageRes = result.error.messageRes())
+                }
+            }
             _uiState.update { it.copy(isRefreshing = false) }
         }
     }
@@ -113,6 +151,8 @@ class FoodDiscoveryViewModel @Inject constructor(
 
     private fun AppError.messageRes(): Int = when (this) {
         is AppError.Network -> R.string.error_network
+        is AppError.LocationPermissionDenied -> R.string.location_permission_denied
+        is AppError.LocationUnavailable -> R.string.location_unavailable
         else -> R.string.error_generic
     }
 }

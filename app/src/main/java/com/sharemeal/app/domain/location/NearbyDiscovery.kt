@@ -31,7 +31,8 @@ object NearbyDiscovery {
             val matchesDistance = query.maxDistanceKm == null ||
                 (item.distanceKm != null && item.distanceKm <= query.maxDistanceKm)
             val matchesDeadline = query.maxDeadlineHours == null ||
-                donation.pickupDeadline <= now + query.maxDeadlineHours * 3600_000L
+                (donation.pickupDeadline >= now &&
+                    donation.pickupDeadline <= now + query.maxDeadlineHours * 3600_000L)
 
             matchesSearch && matchesCategory && matchesClassification &&
                 matchesMinQuantity && matchesDistance && matchesDeadline

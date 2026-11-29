@@ -12,12 +12,12 @@ class AuthInterceptor @Inject constructor(
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
+        val original = chain.request()
         val token = tokenStore.currentAccessToken()
-        val request = if (token.isNullOrBlank()) {
-            chain.request()
+        val request = if (token.isNullOrBlank() || original.header("Authorization") != null) {
+            original
         } else {
-            chain.request()
-                .newBuilder()
+            original.newBuilder()
                 .header("Authorization", "Bearer $token")
                 .build()
         }

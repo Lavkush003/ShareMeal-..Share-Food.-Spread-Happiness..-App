@@ -1,11 +1,14 @@
 package com.sharemeal.app.core.location
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import androidx.core.content.ContextCompat
 import com.google.android.gms.tasks.Tasks
 import com.sharemeal.app.core.common.DispatcherProvider
 import com.sharemeal.app.domain.model.GeoPoint
@@ -39,16 +42,20 @@ class AndroidLocationProvider @Inject constructor(
     }
 
     override suspend fun currentLocation(): GeoPoint? = withContext(dispatchers.io) {
-        if (!permissionChecker.hasLocationPermission()) return@withContext null
+        if (!permissionChecker.hasLocationPermission() || !hasAndroidLocationPermission()) {
+            return@withContext null
+        }
         try {
-            val location = runCatching { Tasks.await(fusedLocationClient.lastLocation) }.getOrNull()
-                ?: Tasks.await(
-                    fusedLocationClient.getCurrentLocation(
-                        Priority.PRIORITY_BALANCED_POWER_ACCURACY,
-                        null
-                    )
+            val cached = Tasks.await(fusedLocationClient.lastLocation)
+            val location = cached ?: Tasks.await(
+                fusedLocationClient.getCurrentLocation(
+                    Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                    null
                 )
+            )
             location?.toGeoPoint()
+        } catch (_: SecurityException) {
+            null
         } catch (_: Exception) {
             null
         }
@@ -80,6 +87,12 @@ class AndroidLocationProvider @Inject constructor(
             null
         }
     }
+
+    private fun hasAndroidLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
 
     private fun Location.toGeoPoint(): GeoPoint = GeoPoint(latitude, longitude)
 }

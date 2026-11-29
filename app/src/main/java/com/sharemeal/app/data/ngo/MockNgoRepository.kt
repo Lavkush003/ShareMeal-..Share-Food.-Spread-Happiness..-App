@@ -9,6 +9,7 @@ import com.sharemeal.app.domain.model.DonationStatus
 import com.sharemeal.app.domain.model.NgoActivity
 import com.sharemeal.app.domain.model.NgoActivityType
 import com.sharemeal.app.domain.model.NgoDashboardStats
+import com.sharemeal.app.domain.model.NgoVerificationSnapshot
 import com.sharemeal.app.domain.model.NgoVerificationStatus
 import com.sharemeal.app.domain.repository.DonationRequestRepository
 import com.sharemeal.app.domain.repository.NgoRepository
@@ -101,24 +102,30 @@ class MockNgoRepository @Inject constructor(
         )
     }
 
-    override suspend fun toggleVerificationStatus(ngoId: String): AppResult<NgoVerificationStatus> {
-        val user = userRepository.currentUser.value ?: return AppResult.Failure(AppError.Unauthorized())
-        val target = when (user.ngoProfile?.verificationStatus ?: NgoVerificationStatus.PENDING) {
-            NgoVerificationStatus.PENDING -> NgoVerificationStatus.VERIFIED
-            NgoVerificationStatus.VERIFIED -> NgoVerificationStatus.REJECTED
-            NgoVerificationStatus.REJECTED -> NgoVerificationStatus.PENDING
+    override suspend fun getVerificationSnapshot(
+        ngoId: String
+    ): AppResult<NgoVerificationSnapshot> {
+        val user = userRepository.currentUser.value
+            ?: when (val result = userRepository.getCurrentUser()) {
+                is AppResult.Success -> result.data
+                is AppResult.Failure -> return AppResult.Failure(result.error)
+            }
+        if (user.id != ngoId) {
+            return AppResult.Failure(AppError.Forbidden("Only your own verification status is available."))
         }
-        return setVerificationStatus(ngoId, target)
-    }
-
-    override suspend fun setVerificationStatus(
-        ngoId: String,
-        status: NgoVerificationStatus
-    ): AppResult<NgoVerificationStatus> = when (
-        val result = userRepository.setNgoVerificationStatus(ngoId, status)
-    ) {
-        is AppResult.Success -> AppResult.Success(status)
-        is AppResult.Failure -> AppResult.Failure(result.error)
+        val profile = user.ngoProfile
+            ?: return AppResult.Failure(AppError.Validation(message = "Current user is not an NGO."))
+        return AppResult.Success(
+            NgoVerificationSnapshot(
+                status = profile.verificationStatus,
+                rejectionReason = profile.verificationRejectionReason,
+                documentInfo = profile.verificationDocumentInfo,
+                documentCount = profile.verificationDocuments.size,
+                submittedAt = profile.verificationSubmittedAt,
+                reviewedAt = profile.verificationReviewedAt,
+                accountStatus = profile.accountStatus
+            )
+        )
     }
 
     private fun buildRecentActivities(
@@ -131,8 +138,11 @@ class MockNgoRepository @Inject constructor(
                 title = "Verification Status: ${status.name}",
                 description = when (status) {
                     NgoVerificationStatus.VERIFIED -> "Your NGO is verified and authorized for food pickup."
-                    NgoVerificationStatus.PENDING -> "Document verification is under administrator review."
+                    NgoVerificationStatus.PENDING,
+                    NgoVerificationStatus.UNDER_REVIEW -> "Document verification is under administrator review."
+                    NgoVerificationStatus.NOT_SUBMITTED -> "Verification documents have not been submitted yet."
                     NgoVerificationStatus.REJECTED -> "Verification was not approved. Update your profile details."
+                    NgoVerificationStatus.SUSPENDED -> "Verification was suspended by an administrator."
                 },
                 timestamp = System.currentTimeMillis() - 86_400_000L,
                 type = NgoActivityType.VERIFICATION_UPDATE

@@ -22,7 +22,7 @@ Share Food. Spread Happiness.
 | Images | Android Photo Picker + Coil; upload abstraction |
 | Target market | India |
 | Food-safety basis | Configurable rules informed by FSSAI guidance |
-| Maps | Deferred to Phase 8 |
+| Maps | Configurable provider: Mapbox when token configured, address list fallback |
 | Admin | Not part of the mobile application |
 
 ## 2. Backend Strategy
@@ -119,7 +119,7 @@ The project stays a single `:app` module until the domain and API are stable. Fe
 
 ## 5. Data Design
 
-Room entities planned for implementation in Phase 7:
+Room entities (Phase 7 baseline, extended in Phase 9):
 
 - UserEntity
 - DonorProfileEntity
@@ -131,7 +131,7 @@ Room entities planned for implementation in Phase 7:
 - DonationHistoryEntity
 - PendingSyncEntity
 
-Every server-backed entity stores its server identifier, `serverUpdatedAt`, `syncState`, and `isDirty`. Enums are persisted as strings. Timestamps use epoch milliseconds. Exported Room schemas and explicit migrations are mandatory.
+Every server-backed entity stores its server identifier, `serverUpdatedAt`, `syncState`, and `isDirty`. Enums are persisted as strings. Timestamps use epoch milliseconds. Exported Room schemas and explicit migrations are mandatory. The current schema is version `4`; `MIGRATION_3_4` adds NGO and donor verification fields.
 
 Offline behavior:
 
@@ -153,7 +153,9 @@ PUBLISHED
             -> COMPLETED
 ```
 
-Alternative terminal states: REJECTED, CANCELLED, EXPIRED, SAFETY_HOLD.
+Alternative terminal or restricted states: REJECTED, CANCELLED, WITHDRAWN, EXPIRED, SAFETY_HOLD.
+
+`WITHDRAWN` is donor-initiated. `SAFETY_HOLD` is applied by complaint moderation or an administrator and blocks new requests.
 
 Partial allocation is supported. The server performs atomic conditional quantity updates inside a MongoDB transaction. The client mirrors allocation for display only.
 
@@ -174,12 +176,12 @@ Partial allocation is supported. The server performs atomic conditional quantity
 
 Location:
 
-- Manual address entry is always available.
-- Location abstractions are prepared now; implementation arrives in Phase 8.
-- Fused Location Provider is planned, foreground-only.
-- Exact pickup coordinates are revealed only after request approval.
-- Distance is computed by the backend or a shared geospatial query.
-- Google Maps is deferred; no API key is required in Phases 1-7.
+- Manual address entry is always available, along with city and PIN code search.
+- Fused Location Provider is used foreground-only, with runtime permission and a manual fallback.
+- Exact pickup coordinates are revealed only after request approval; map markers use approximate points.
+- Distance is computed locally for mock mode and should move to server-side geographic discovery when the backend is integrated.
+- Mapbox is used only when a public token is configured via `local.properties` or `MAPBOX_PUBLIC_TOKEN`; otherwise an address-based list is shown.
+- External directions handoff uses a `geo:` URI and never hardcodes a map provider key.
 
 Images:
 
@@ -191,18 +193,27 @@ Images:
 
 ## 9. Food Safety (India)
 
-- Capture preparation time, collection deadline, storage conditions, packaging, allergens, and donor declaration.
-- Rules are configurable and delivered by backend configuration; no invented universal safe durations.
-- FSSAI guidance is the reference for future rule configuration.
-- Missing critical safety data produces visible warnings.
-- NGOs can report unsafe food; administrators investigate through the future web console.
-- ShareMeal never certifies food as safe.
+- Capture preparation time, collection deadline, storage conditions, packaging, allergens, food classification, and donor condition declaration.
+- `FoodSafetyRules` is a pure domain evaluator used by donation creation and donation detail screens.
+- Rules are configurable through `BuildConfig.FOOD_SAFETY_RULE_SOURCE`, `FOOD_SAFETY_MAX_HOURS_JSON`, and `FOOD_SAFETY_BLOCKED_TERMS_JSON`; no invented universal safe durations.
+- FSSAI guidance is the reference for future rule configuration; default configuration has no numeric durations.
+- Missing critical safety data, expired deadlines, active unsafe-food reports, blocked storage terms, withdrawal, and safety holds produce visible warnings.
+- Request submission mirrors server-side checks: active account, verified NGO, requestable status, deadline, and expected pickup inside the pickup window.
+- NGOs can report unsafe food and other misuse; the report carries immutable audit entries.
+- Administrators investigate through the future web console; administrators are not mobile roles.
+- ShareMeal never certifies food as safe; the UI presents donor declarations and warnings only.
 
 ## 10. Verification and Administration
 
-- NGO verification status is enforced by the backend.
-- Unverified NGOs cannot accept unrestricted donations.
+- NGO verification states are `NOT_SUBMITTED`, `PENDING`, `UNDER_REVIEW`, `VERIFIED`, `REJECTED`, and `SUSPENDED`.
+- NGOs submit document details, resubmit after rejection, and see rejection reasons in the profile verification screen.
+- Suspension also sets `AccountStatus.SUSPENDED` and blocks requests.
+- Optional donor verification categories are restaurants, hotels, wedding organizers, catering businesses, institutional kitchens, and food processing units.
+- Unverified NGOs cannot request donations.
 - Mobile contains no admin routes or privileges.
+- Admin service interfaces accept an opaque, server-issued `AdminAccessToken`; the client never supplies its own role.
+- `AdminAuthorizationVerifier` resolves the token to an `ADMIN` principal. In debug mocks its registry is empty unless a test registers a token, so donor and NGO sessions cannot approve, reject, suspend, or moderate.
+- Suspension is enforced when authenticating and restoring sessions, and again at request submission.
 - Future admin web capabilities use dedicated admin APIs and roles.
 
 ## 11. Navigation Map
@@ -214,6 +225,8 @@ Login -> Donor Graph or NGO Graph (role from server)
 Donor: Dashboard, Add Donation, My Donations, Requests, Tracking, History, Notifications, Profile, Settings
 NGO: Dashboard, Discovery, Food Details, Request, Pickups, Distribution, History, Notifications, Profile, Settings
 Shared: Profile edit, location, privacy, terms, help, report unsafe food
+NGO: NGO verification submission/status, Safety reports, Add safety report
+Deep links: NGO verification update -> verification screen; safety report update -> safety reports
 ```
 
 Phase 1 provides the navigation skeleton with clearly marked placeholder destinations. Phase 2 replaces authentication and onboarding placeholders with real implementations.
@@ -233,6 +246,9 @@ Full contract: `docs/API_CONTRACT.md`.
 ## 13. Testing Strategy
 
 - Unit tests: validation, state transitions, allocation rules, ViewModel logic.
+- Food-safety tests: missing declarations, expiry, active reports, safety holds, configured duration and storage rules.
+- Verification/admin tests: resubmission, rejection reasons, suspension, and unauthorized admin actions.
+- Complaint tests: report submission, ownership, audit history, and admin decisions.
 - Database tests: entities, relationships, DAOs, migrations.
 - UI tests: auth, role navigation, donation creation, request, approval, pickup.
 - Integration tests: MockWebServer for Retrofit, fake repositories for flows, offline sync.
@@ -251,7 +267,7 @@ Full contract: `docs/API_CONTRACT.md`.
 | 6 | Pickup, collection, distribution | Approval |
 | 7 | Room cache, offline, outbox sync | Approval |
 | 8 | Location, notifications, real-time refresh | Approval |
-| 9 | Safety validation, verification, admin contract | Approval |
+| 9 | Safety validation, verification, admin contract | Complete |
 | 10 | Analytics, tests, security and performance | Approval |
 | 11 | Release configuration and Play Store materials | Approval |
 

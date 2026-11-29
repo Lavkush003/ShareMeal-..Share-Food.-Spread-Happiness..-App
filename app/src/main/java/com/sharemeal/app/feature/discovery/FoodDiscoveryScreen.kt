@@ -19,10 +19,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -31,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +67,8 @@ import com.sharemeal.app.feature.discovery.components.FoodFilterSheet
 fun FoodDiscoveryScreen(
     onBack: () -> Unit,
     onDonationSelected: (String) -> Unit,
+    onChangeLocation: () -> Unit = {},
+    onOpenMap: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: FoodDiscoveryViewModel = hiltViewModel()
 ) {
@@ -76,6 +83,18 @@ fun FoodDiscoveryScreen(
                 title = stringResource(R.string.discovery_screen_title),
                 onBack = onBack,
                 actions = {
+                    IconButton(onClick = viewModel::refreshLocation) {
+                        Icon(
+                            imageVector = Icons.Rounded.MyLocation,
+                            contentDescription = stringResource(R.string.discovery_refresh_location)
+                        )
+                    }
+                    IconButton(onClick = onOpenMap) {
+                        Icon(
+                            imageVector = Icons.Rounded.Map,
+                            contentDescription = stringResource(R.string.discovery_view_map)
+                        )
+                    }
                     IconButton(onClick = viewModel::refresh) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
@@ -91,6 +110,44 @@ fun FoodDiscoveryScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+            ) {
+                Column(modifier = Modifier.padding(Spacing.md)) {
+                    Text(
+                        text = stringResource(R.string.discovery_location_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = state.locationLabel
+                            ?: stringResource(R.string.discovery_location_not_set),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.discovery_radius_label,
+                            state.radiusKm
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        TextButton(onClick = onChangeLocation) {
+                            Text(text = stringResource(R.string.discovery_change_location))
+                        }
+                        Button(onClick = onOpenMap) {
+                            Text(text = stringResource(R.string.discovery_view_map))
+                        }
+                    }
+                }
+            }
+
             // Search input field
             OutlinedTextField(
                 value = state.query.searchQuery,

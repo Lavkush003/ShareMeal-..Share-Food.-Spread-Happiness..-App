@@ -2,7 +2,9 @@ package com.sharemeal.app.core.navigation
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.reflect.Modifier
 
 class RoutesTest {
 
@@ -37,5 +39,19 @@ class RoutesTest {
     @Test
     fun routesAreNotBlank() {
         assertFalse(routes.any { it.isBlank() })
+    }
+
+    @Test
+    fun `mobile navigation has no admin destination`() {
+        val declaredRoutes = Routes::class.java.declaredFields
+            .filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
+            .mapNotNull { field ->
+                field.isAccessible = true
+                field.get(null) as? String
+            }
+
+        assertTrue(declaredRoutes.contains(Routes.NGO_VERIFICATION))
+        assertTrue(declaredRoutes.contains(Routes.SAFETY_REPORTS))
+        assertTrue(declaredRoutes.none { it.contains("admin", ignoreCase = true) })
     }
 }

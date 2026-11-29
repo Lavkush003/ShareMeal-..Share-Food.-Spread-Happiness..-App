@@ -17,7 +17,8 @@ enum class AppNotificationType {
     DONATION_COMPLETED,
     PICKUP_REMINDER,
     NGO_VERIFICATION_UPDATE,
-    SAFETY_ALERT
+    SAFETY_ALERT,
+    SAFETY_REPORT_UPDATE
 }
 
 @Serializable

@@ -2,6 +2,8 @@ package com.sharemeal.app.feature.registration
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,8 @@ import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -34,14 +38,17 @@ import com.sharemeal.app.core.ui.Spacing
 import com.sharemeal.app.core.ui.components.DonorCategorySelector
 import com.sharemeal.app.core.ui.components.FeedbackBanner
 import com.sharemeal.app.core.ui.components.FeedbackType
+import com.sharemeal.app.core.ui.components.InfoBanner
 import com.sharemeal.app.core.ui.components.PasswordTextField
 import com.sharemeal.app.core.ui.components.SectionHeader
 import com.sharemeal.app.core.ui.components.ShareMealButton
 import com.sharemeal.app.core.ui.components.ShareMealTextField
 import com.sharemeal.app.core.ui.components.ShareMealTopAppBar
 import com.sharemeal.app.core.validation.AuthField
+import com.sharemeal.app.domain.model.DonorVerificationCategory
 import com.sharemeal.app.domain.model.UserRole
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DonorRegistrationScreen(
     onRegistered: () -> Unit,
@@ -191,6 +198,35 @@ fun DonorRegistrationScreen(
                 )
             }
 
+            item { SectionHeader(title = stringResource(R.string.donor_verification_optional)) }
+            item {
+                InfoBanner(message = stringResource(R.string.donor_verification_note))
+            }
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    DonorVerificationCategory.entries.forEach { category ->
+                        FilterChip(
+                            selected = form.verificationCategory == category,
+                            onClick = {
+                                viewModel.onDonorVerificationCategoryChange(
+                                    if (form.verificationCategory == category) null else category
+                                )
+                            },
+                            label = { Text(text = donorVerificationCategoryLabel(category)) },
+                            enabled = !state.isSubmitting
+                        )
+                    }
+                }
+            }
+            item {
+                ShareMealTextField(
+                    value = form.verificationDocumentInfo,
+                    onValueChange = { viewModel.onDonorChange(AuthField.DOCUMENT_INFO, it) },
+                    label = stringResource(R.string.verification_document_info_label),
+                    enabled = !state.isSubmitting
+                )
+            }
+
             item { SectionHeader(title = stringResource(R.string.donor_register_section_address)) }
             item {
                 ShareMealTextField(
@@ -268,3 +304,23 @@ fun DonorRegistrationScreen(
         }
     }
 }
+
+@Composable
+private fun donorVerificationCategoryLabel(category: DonorVerificationCategory): String =
+    when (category) {
+        DonorVerificationCategory.RESTAURANT ->
+            stringResource(R.string.donor_verification_restaurant)
+
+        DonorVerificationCategory.HOTEL -> stringResource(R.string.donor_verification_hotel)
+        DonorVerificationCategory.WEDDING_ORGANIZER ->
+            stringResource(R.string.donor_verification_wedding_organizer)
+
+        DonorVerificationCategory.CATERING_BUSINESS ->
+            stringResource(R.string.donor_verification_catering_business)
+
+        DonorVerificationCategory.INSTITUTIONAL_KITCHEN ->
+            stringResource(R.string.donor_verification_institutional_kitchen)
+
+        DonorVerificationCategory.FOOD_PROCESSING_UNIT ->
+            stringResource(R.string.donor_verification_food_processing_unit)
+    }

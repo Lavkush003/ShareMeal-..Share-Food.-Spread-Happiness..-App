@@ -340,6 +340,27 @@ class SyncManagerTest {
             refreshCounts()
         }
 
+        override suspend fun clearUsers() = Unit
+
+        override suspend fun clearDonorProfiles() = Unit
+
+        override suspend fun clearNgoProfiles() = Unit
+
+        override suspend fun clearDonations() = Unit
+
+        override suspend fun clearRequests() = Unit
+
+        override suspend fun clearPickups() = Unit
+
+        override suspend fun clearNotifications() = Unit
+
+        override suspend fun clearHistory() = Unit
+
+        override suspend fun clearPendingOperations() {
+            operations.clear()
+            refreshCounts()
+        }
+
         override suspend fun updateDonationSync(
             entityId: String,
             serverId: String?,

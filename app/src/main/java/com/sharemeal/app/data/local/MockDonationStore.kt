@@ -114,6 +114,19 @@ class MockDonationStore @Inject constructor() {
         updated
     }
 
+    suspend fun setSafetyHold(
+        donationId: String,
+        onHold: Boolean,
+        restoreStatus: DonationStatus = DonationStatus.PUBLISHED
+    ): FoodDonation = mutex.withLock {
+        val donation = findDonation(donationId)
+        val updated = donation.copy(
+            status = if (onHold) DonationStatus.SAFETY_HOLD else restoreStatus
+        )
+        _donations.update { list -> list.map { if (it.id == donationId) updated else it } }
+        updated
+    }
+
     suspend fun submitRequest(
         user: User,
         donationId: String,
@@ -127,6 +140,9 @@ class MockDonationStore @Inject constructor() {
         if (user.role != UserRole.NGO || profile == null) {
             throw AppError.Forbidden("Only registered NGOs can request donations.")
         }
+        if (profile.accountStatus != com.sharemeal.app.domain.model.AccountStatus.ACTIVE) {
+            throw AppError.Forbidden("This NGO account is suspended.")
+        }
         if (profile.verificationStatus != NgoVerificationStatus.VERIFIED) {
             throw AppError.Forbidden(
                 "Verification pending: only administrator-verified NGOs can submit requests."
@@ -134,13 +150,28 @@ class MockDonationStore @Inject constructor() {
         }
         val donation = _donations.value.firstOrNull { it.id == donationId }
             ?: throw AppError.NotFound("Donation listing not found.")
-        if (donation.status != DonationStatus.PUBLISHED &&
-            donation.status != DonationStatus.PARTIALLY_ALLOCATED
-        ) {
-            throw AppError.Conflict("This donation is no longer accepting requests.")
+        when (donation.status) {
+            DonationStatus.WITHDRAWN -> throw AppError.Conflict(
+                "This donation was withdrawn by the donor."
+            )
+
+            DonationStatus.SAFETY_HOLD -> throw AppError.Conflict(
+                "This donation is on safety hold and cannot be requested."
+            )
+
+            DonationStatus.PUBLISHED, DonationStatus.PARTIALLY_ALLOCATED -> Unit
+            else -> throw AppError.Conflict("This donation is no longer accepting requests.")
         }
-        if (donation.pickupDeadline <= System.currentTimeMillis()) {
+        val now = System.currentTimeMillis()
+        if (donation.pickupDeadline <= now) {
             throw AppError.Conflict("The pickup deadline for this donation has passed.")
+        }
+        if (expectedPickupAt < donation.pickupWindowStart ||
+            expectedPickupAt > donation.pickupDeadline
+        ) {
+            throw AppError.Validation(
+                message = "Expected pickup time must be within the listed collection window."
+            )
         }
         if (requestedQuantity <= 0) {
             throw AppError.Validation(message = "Requested quantity must be greater than zero.")

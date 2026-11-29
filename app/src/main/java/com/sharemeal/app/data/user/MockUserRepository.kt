@@ -4,12 +4,17 @@ import com.sharemeal.app.core.common.AppError
 import com.sharemeal.app.core.common.AppResult
 import com.sharemeal.app.core.session.SessionManager
 import com.sharemeal.app.core.validation.AuthValidator
+import com.sharemeal.app.domain.admin.AdminAccessToken
+import com.sharemeal.app.domain.admin.AdminAuthorizationVerifier
 import com.sharemeal.app.data.auth.MockAccountLock
 import com.sharemeal.app.data.auth.MockAccountRecord
 import com.sharemeal.app.data.auth.MockAccountSeeder
 import com.sharemeal.app.data.auth.MockAccountStore
+import com.sharemeal.app.domain.model.AccountStatus
 import com.sharemeal.app.domain.model.DonorProfile
 import com.sharemeal.app.domain.model.NgoProfile
+import com.sharemeal.app.domain.model.NgoVerificationStatus
+import com.sharemeal.app.domain.model.NgoVerificationSubmission
 import com.sharemeal.app.domain.model.ProfileUpdate
 import com.sharemeal.app.domain.model.User
 import com.sharemeal.app.domain.model.UserRole
@@ -26,7 +31,8 @@ class MockUserRepository @Inject constructor(
     private val seeder: MockAccountSeeder,
     private val accountStore: MockAccountStore,
     private val accountLock: MockAccountLock,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val adminAuthorizationVerifier: AdminAuthorizationVerifier
 ) : UserRepository {
 
     private val _currentUser = MutableStateFlow<User?>(null)
@@ -77,10 +83,70 @@ class MockUserRepository @Inject constructor(
         }
     }
 
-    override suspend fun setNgoVerificationStatus(
+    override suspend fun submitNgoVerification(
         userId: String,
-        status: com.sharemeal.app.domain.model.NgoVerificationStatus
+        submission: NgoVerificationSubmission
     ): AppResult<User> = safely {
+        val session = sessionManager.session.value
+            ?: return@safely AppResult.Failure(AppError.Unauthorized())
+        if (session.userId != userId) {
+            return@safely AppResult.Failure(AppError.Unauthorized())
+        }
+        val documentInfo = submission.documentInfo.trim()
+        if (documentInfo.isEmpty()) {
+            return@safely AppResult.Failure(
+                AppError.Validation(message = "Verification details are required.")
+            )
+        }
+
+        seeder.ensureSeeded()
+        accountLock.mutex.withLock {
+            val accounts = accountStore.load()
+            val index = accounts.indexOfFirst { it.user.id == userId }
+            if (index < 0) {
+                return@withLock AppResult.Failure(AppError.NotFound("Profile not found."))
+            }
+
+            val record = accounts[index]
+            val ngoProfile = record.user.ngoProfile
+                ?: return@withLock AppResult.Failure(AppError.NotFound("User is not an NGO."))
+            val submittedAt = System.currentTimeMillis()
+            val updatedUser = record.user.copy(
+                ngoProfile = ngoProfile.copy(
+                    verificationDocumentInfo = documentInfo,
+                    verificationDocuments = submission.documents,
+                    verificationStatus = NgoVerificationStatus.PENDING,
+                    verificationRejectionReason = null,
+                    verificationSubmittedAt = submittedAt,
+                    verificationReviewedAt = null
+                )
+            )
+            val updatedAccounts = accounts.toMutableList().apply {
+                this[index] = record.copy(user = updatedUser)
+            }
+            accountStore.save(updatedAccounts)
+            _currentUser.value = updatedUser
+            AppResult.Success(updatedUser)
+        }
+    }
+
+    override suspend fun setNgoVerificationStatus(
+        adminToken: AdminAccessToken?,
+        userId: String,
+        status: NgoVerificationStatus,
+        rejectionReason: String?,
+        accountStatus: AccountStatus?,
+        reviewedAt: Long?
+    ): AppResult<User> = safely {
+        val principal = when (val result = adminAuthorizationVerifier.verify(adminToken)) {
+            is AppResult.Success -> result.data
+            is AppResult.Failure -> return@safely result
+        }
+        if (principal.role != "ADMIN") {
+            return@safely AppResult.Failure(
+                AppError.Forbidden("Only authorized administrators can change NGO verification.")
+            )
+        }
         seeder.ensureSeeded()
         accountLock.mutex.withLock {
             val accounts = accountStore.load()
@@ -94,7 +160,12 @@ class MockUserRepository @Inject constructor(
                 ?: return@withLock AppResult.Failure(AppError.NotFound("User is not an NGO."))
 
             val updatedUser = record.user.copy(
-                ngoProfile = ngoProfile.copy(verificationStatus = status)
+                ngoProfile = ngoProfile.copy(
+                    verificationStatus = status,
+                    verificationRejectionReason = rejectionReason?.trim()?.takeIf(String::isNotEmpty),
+                    verificationReviewedAt = reviewedAt ?: System.currentTimeMillis(),
+                    accountStatus = accountStatus ?: ngoProfile.accountStatus
+                )
             )
             val updatedAccounts = accounts.toMutableList().apply {
                 this[index] = record.copy(user = updatedUser)

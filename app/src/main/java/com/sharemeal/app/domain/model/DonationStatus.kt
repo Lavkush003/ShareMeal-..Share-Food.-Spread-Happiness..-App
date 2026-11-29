@@ -13,6 +13,7 @@ enum class DonationStatus {
     DISTRIBUTED,
     COMPLETED,
     CANCELLED,
+    WITHDRAWN,
     EXPIRED,
     SAFETY_HOLD
 }

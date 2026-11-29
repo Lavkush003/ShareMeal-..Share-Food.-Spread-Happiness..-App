@@ -63,7 +63,8 @@ class DataStoreNotificationPreferencesRepository @Inject constructor(
         AppNotificationType.DISTRIBUTION_CONFIRMED,
         AppNotificationType.DONATION_COMPLETED -> DISTRIBUTION_CONFIRMATION
         AppNotificationType.NGO_VERIFICATION_UPDATE -> NGO_VERIFICATION_UPDATE
-        AppNotificationType.SAFETY_ALERT -> SAFETY_ALERTS
+        AppNotificationType.SAFETY_ALERT,
+        AppNotificationType.SAFETY_REPORT_UPDATE -> SAFETY_ALERTS
     }
 
     private companion object {

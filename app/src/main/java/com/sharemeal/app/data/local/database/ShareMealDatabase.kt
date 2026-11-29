@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DonationHistoryEntity::class,
         PendingSyncEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -147,6 +147,93 @@ abstract class ShareMealDatabase : RoomDatabase() {
                 addColumnIfMissing(db, "food_donations", "latitude", "REAL")
                 addColumnIfMissing(db, "food_donations", "longitude", "REAL")
                 addColumnIfMissing(db, "notifications", "request_id", "TEXT")
+            }
+
+            private fun addColumnIfMissing(
+                db: SupportSQLiteDatabase,
+                table: String,
+                column: String,
+                definition: String
+            ) {
+                if (!tableExists(db, table) || columnExists(db, table, column)) return
+                db.execSQL("ALTER TABLE `$table` ADD COLUMN `$column` $definition")
+            }
+
+            private fun tableExists(db: SupportSQLiteDatabase, table: String): Boolean {
+                val cursor = db.query(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1",
+                    arrayOf(table)
+                )
+                return cursor.use { it.count > 0 }
+            }
+
+            private fun columnExists(
+                db: SupportSQLiteDatabase,
+                table: String,
+                column: String
+            ): Boolean {
+                val cursor: Cursor = db.query("PRAGMA table_info(`$table`)")
+                return cursor.use {
+                    val nameIndex = it.getColumnIndex("name")
+                    if (nameIndex < 0) return false
+                    while (it.moveToNext()) {
+                        if (it.getString(nameIndex) == column) return true
+                    }
+                    false
+                }
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(
+                    db,
+                    "donor_profiles",
+                    "verification_category",
+                    "TEXT"
+                )
+                addColumnIfMissing(
+                    db,
+                    "donor_profiles",
+                    "verification_status",
+                    "TEXT NOT NULL DEFAULT 'NOT_SUBMITTED'"
+                )
+                addColumnIfMissing(
+                    db,
+                    "donor_profiles",
+                    "verification_document_info",
+                    "TEXT"
+                )
+                addColumnIfMissing(
+                    db,
+                    "ngo_profiles",
+                    "verification_documents",
+                    "TEXT NOT NULL DEFAULT '[]'"
+                )
+                addColumnIfMissing(
+                    db,
+                    "ngo_profiles",
+                    "verification_rejection_reason",
+                    "TEXT"
+                )
+                addColumnIfMissing(
+                    db,
+                    "ngo_profiles",
+                    "verification_submitted_at",
+                    "INTEGER"
+                )
+                addColumnIfMissing(
+                    db,
+                    "ngo_profiles",
+                    "verification_reviewed_at",
+                    "INTEGER"
+                )
+                addColumnIfMissing(
+                    db,
+                    "ngo_profiles",
+                    "account_status",
+                    "TEXT NOT NULL DEFAULT 'ACTIVE'"
+                )
             }
 
             private fun addColumnIfMissing(
