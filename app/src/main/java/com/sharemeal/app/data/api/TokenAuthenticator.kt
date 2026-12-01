@@ -1,8 +1,10 @@
 package com.sharemeal.app.data.api
 
+import com.sharemeal.app.BuildConfig
 import com.sharemeal.app.core.config.AppConfig
 import com.sharemeal.app.core.session.SessionManager
 import com.sharemeal.app.core.security.SessionTokenStore
+import com.sharemeal.app.di.configureUnsafeSslForDebug
 import com.sharemeal.app.domain.model.AuthSession
 import com.sharemeal.app.domain.model.UserRole
 import javax.inject.Inject
@@ -33,6 +35,11 @@ class TokenAuthenticator @Inject constructor(
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
+        .apply {
+            if (BuildConfig.DEBUG) {
+                configureUnsafeSslForDebug()
+            }
+        }
         .build()
 
     private val refreshLock = Any()

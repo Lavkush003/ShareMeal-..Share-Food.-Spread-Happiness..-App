@@ -7,6 +7,18 @@ const env = require('./config/env');
 const logger = require('./config/logger');
 const User = require('./models/User');
 
+let memoryReplSet = null;
+
+async function connectDatabaseForLocalRun() {
+  if (!env.useMemoryDatabase) return connectDatabase();
+  const { MongoMemoryReplSet } = require('mongodb-memory-server');
+  memoryReplSet = await MongoMemoryReplSet.create({
+    replSet: { count: 1, storageEngine: 'wiredTiger' },
+    binary: { version: '7.0.14' }
+  });
+  return connectDatabase(memoryReplSet.getUri(env.mongoDbName), { dbName: env.mongoDbName });
+}
+
 async function bootstrapAdmin() {
   if (!env.adminBootstrap.email || !env.adminBootstrap.password) return;
   const existing = await User.findOne({ email: env.adminBootstrap.email.toLowerCase() });
@@ -30,7 +42,7 @@ async function bootstrapAdmin() {
 
 async function start() {
   env.assertProductionConfiguration();
-  await connectDatabase();
+  await connectDatabaseForLocalRun();
   await Promise.all([User.init(), require('./models/DonorProfile').init(), require('./models/NgoProfile').init()]);
   await bootstrapAdmin();
 
@@ -43,6 +55,7 @@ async function start() {
     logger.info('Shutting down', { signal });
     server.close(async () => {
       await disconnectDatabase();
+      if (memoryReplSet) await memoryReplSet.stop();
       process.exit(0);
     });
   };

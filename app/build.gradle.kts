@@ -36,6 +36,8 @@ val foodSafetyBlockedTermsJson = localProperty(
 ).ifBlank { "[]" }
 val debugApiBaseUrl = localProperty("api.base.url.debug", "SHARE_MEAL_DEBUG_API_BASE_URL")
     .ifBlank { "http://10.0.2.2:3000/api/" }
+    .replace("://localhost", "://10.0.2.2")
+    .replace("://127.0.0.1", "://10.0.2.2")
 val releaseApiBaseUrl = localProperty("api.base.url", "SHARE_MEAL_API_BASE_URL")
     .ifBlank { "https://api.sharemeal.app/api/v1/" }
 

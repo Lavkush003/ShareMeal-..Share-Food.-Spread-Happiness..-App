@@ -34,6 +34,8 @@ const env = {
   port: integer('PORT', 3000),
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/sharemeal',
   mongoDbName: process.env.MONGODB_DB_NAME || 'sharemeal',
+  useMemoryDatabase: boolean('SHARE_MEAL_USE_MEMORY_DB', false),
+  allowSelfSignedCerts: boolean('ALLOW_SELF_SIGNED_CERTS', (process.env.NODE_ENV || 'development') !== 'production'),
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || DEFAULT_ACCESS_SECRET,
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || DEFAULT_REFRESH_SECRET,
   accessTokenTtl: process.env.ACCESS_TOKEN_TTL || '15m',
@@ -128,6 +130,10 @@ function assertProductionConfiguration() {
   if (problems.length > 0) {
     throw new Error(`Invalid production configuration: ${problems.join('; ')}`);
   }
+}
+
+if (env.allowSelfSignedCerts && process.env.NODE_TLS_REJECT_UNAUTHORIZED === undefined) {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 }
 
 module.exports = Object.assign(env, { assertProductionConfiguration });

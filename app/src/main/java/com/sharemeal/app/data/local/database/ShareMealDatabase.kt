@@ -146,7 +146,61 @@ abstract class ShareMealDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 addColumnIfMissing(db, "food_donations", "latitude", "REAL")
                 addColumnIfMissing(db, "food_donations", "longitude", "REAL")
-                addColumnIfMissing(db, "notifications", "request_id", "TEXT")
+                repairNotificationsRequestId(db)
+            }
+
+            private fun repairNotificationsRequestId(db: SupportSQLiteDatabase) {
+                if (!tableExists(db, "notifications")) return
+
+                if (!columnExists(db, "notifications", "request_id")) {
+                    db.execSQL("ALTER TABLE `notifications` ADD COLUMN `request_id` TEXT")
+                } else if (columnIsNotNull(db, "notifications", "request_id")) {
+                    db.execSQL("DROP TABLE IF EXISTS `notifications_new`")
+                    db.execSQL(
+                        "CREATE TABLE `notifications_new` (" +
+                            "`id` TEXT NOT NULL, " +
+                            "`recipient_id` TEXT NOT NULL, " +
+                            "`type` TEXT NOT NULL, " +
+                            "`title` TEXT NOT NULL, " +
+                            "`body` TEXT NOT NULL, " +
+                            "`request_id` TEXT, " +
+                            "`donation_id` TEXT, " +
+                            "`created_at` INTEGER NOT NULL, " +
+                            "`is_read` INTEGER NOT NULL, " +
+                            "`sync_server_id` TEXT, " +
+                            "`sync_server_updated_at` INTEGER, " +
+                            "`sync_state` TEXT NOT NULL, " +
+                            "`sync_is_dirty` INTEGER NOT NULL, " +
+                            "`sync_last_error` TEXT, " +
+                            "PRIMARY KEY(`id`))"
+                    )
+                    db.execSQL(
+                        "INSERT INTO `notifications_new` (" +
+                            "`id`, `recipient_id`, `type`, `title`, `body`, `request_id`, " +
+                            "`donation_id`, `created_at`, `is_read`, `sync_server_id`, " +
+                            "`sync_server_updated_at`, `sync_state`, `sync_is_dirty`, `sync_last_error`" +
+                            ") SELECT " +
+                            "`id`, `recipient_id`, `type`, `title`, `body`, `request_id`, " +
+                            "`donation_id`, `created_at`, `is_read`, `sync_server_id`, " +
+                            "`sync_server_updated_at`, `sync_state`, `sync_is_dirty`, `sync_last_error` " +
+                            "FROM `notifications`"
+                    )
+                    db.execSQL("DROP TABLE `notifications`")
+                    db.execSQL("ALTER TABLE `notifications_new` RENAME TO `notifications`")
+                }
+
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_notifications_recipient_id_created_at` " +
+                        "ON `notifications` (`recipient_id`, `created_at`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_notifications_request_id` " +
+                        "ON `notifications` (`request_id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_notifications_sync_state` " +
+                        "ON `notifications` (`sync_state`)"
+                )
             }
 
             private fun addColumnIfMissing(
@@ -178,6 +232,25 @@ abstract class ShareMealDatabase : RoomDatabase() {
                     if (nameIndex < 0) return false
                     while (it.moveToNext()) {
                         if (it.getString(nameIndex) == column) return true
+                    }
+                    false
+                }
+            }
+
+            private fun columnIsNotNull(
+                db: SupportSQLiteDatabase,
+                table: String,
+                column: String
+            ): Boolean {
+                val cursor: Cursor = db.query("PRAGMA table_info(`$table`)")
+                return cursor.use {
+                    val nameIndex = it.getColumnIndex("name")
+                    val notNullIndex = it.getColumnIndex("notnull")
+                    if (nameIndex < 0 || notNullIndex < 0) return false
+                    while (it.moveToNext()) {
+                        if (it.getString(nameIndex) == column) {
+                            return it.getInt(notNullIndex) == 1
+                        }
                     }
                     false
                 }

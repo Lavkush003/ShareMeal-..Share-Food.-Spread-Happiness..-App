@@ -39,8 +39,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
@@ -371,11 +376,35 @@ data class ApiErrorDto(
     val details: List<ApiErrorDetailDto>? = null
 )
 
-@Serializable
+@Serializable(with = ApiErrorDetailDtoSerializer::class)
 data class ApiErrorDetailDto(
     val path: String? = null,
     val message: String? = null
 )
+
+object ApiErrorDetailDtoSerializer : KSerializer<ApiErrorDetailDto> {
+    override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor = buildClassSerialDescriptor("ApiErrorDetailDto")
+
+    override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ApiErrorDetailDto) {
+        val composite = encoder.beginStructure(descriptor)
+        value.path?.let { composite.encodeStringElement(descriptor, 0, it) }
+        value.message?.let { composite.encodeStringElement(descriptor, 1, it) }
+        composite.endStructure(descriptor)
+    }
+
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ApiErrorDetailDto {
+        val jsonInput = decoder as? JsonDecoder ?: return ApiErrorDetailDto()
+        val element = jsonInput.decodeJsonElement() as? JsonObject ?: return ApiErrorDetailDto()
+        val rawPath = element["path"]
+        val pathStr = when (rawPath) {
+            is JsonArray -> rawPath.firstOrNull()?.let { (it as? JsonPrimitive)?.content ?: it.toString() }
+            is JsonPrimitive -> rawPath.content
+            else -> rawPath?.toString()
+        }
+        val messageStr = (element["message"] as? JsonPrimitive)?.content
+        return ApiErrorDetailDto(path = pathStr, message = messageStr)
+    }
+}
 
 @Serializable
 data class ApiErrorEnvelope(val error: ApiErrorDto)

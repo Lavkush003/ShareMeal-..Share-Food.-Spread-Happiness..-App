@@ -12,8 +12,13 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -57,6 +62,7 @@ object NetworkModule {
                             level = HttpLoggingInterceptor.Level.BASIC
                         }
                     )
+                    configureUnsafeSslForDebug()
                 }
             }
             .connectTimeout(30, TimeUnit.SECONDS)
@@ -80,4 +86,24 @@ object NetworkModule {
     @Singleton
     fun provideShareMealApi(retrofit: Retrofit): ShareMealApi =
         retrofit.create(ShareMealApi::class.java)
+}
+
+internal fun OkHttpClient.Builder.configureUnsafeSslForDebug(): OkHttpClient.Builder {
+    if (!BuildConfig.DEBUG) return this
+    return try {
+        val trustAllCerts = arrayOf<TrustManager>(
+            object : X509TrustManager {
+                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+                override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+            }
+        )
+        val sslContext = SSLContext.getInstance("SSL")
+        sslContext.init(null, trustAllCerts, SecureRandom())
+        val sslSocketFactory = sslContext.socketFactory
+        this.sslSocketFactory(sslSocketFactory, trustAllCerts[0] as X509TrustManager)
+        this.hostnameVerifier { _, _ -> true }
+    } catch (_: Exception) {
+        this
+    }
 }
