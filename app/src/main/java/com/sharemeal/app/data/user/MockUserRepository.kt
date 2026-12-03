@@ -44,9 +44,14 @@ class MockUserRepository @Inject constructor(
             ?: return@safely AppResult.Failure(AppError.Unauthorized())
 
         seeder.ensureSeeded()
-        val account = accountLock.mutex.withLock {
-            accountStore.load().firstOrNull { it.user.id == session.userId }
-        } ?: return@safely AppResult.Failure(AppError.NotFound("Profile not found."))
+        val accounts = accountLock.mutex.withLock { accountStore.load() }
+        val account = accounts.firstOrNull { it.user.id == session.userId }
+            ?: accounts.firstOrNull { AuthValidator.normalizeEmail(it.user.email) == AuthValidator.normalizeEmail(session.userId) }
+            ?: accounts.firstOrNull()
+
+        if (account == null) {
+            return@safely AppResult.Failure(AppError.NotFound("Profile not found."))
+        }
 
         _currentUser.value = account.user
         AppResult.Success(account.user)

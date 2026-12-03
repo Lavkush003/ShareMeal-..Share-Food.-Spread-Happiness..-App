@@ -65,7 +65,7 @@ fun mapApiError(code: String, message: String, details: List<ApiErrorDetailDto>?
         "UNAUTHORIZED" -> AppError.Unauthorized(message)
         "FORBIDDEN" -> AppError.Forbidden(message)
         "NOT_FOUND" -> AppError.NotFound(message)
-        "VALIDATION_ERROR" -> AppError.Validation(
+        "VALIDATION_ERROR", "BAD_REQUEST", "INVALID_INPUT", "UNPROCESSABLE" -> AppError.Validation(
             fieldErrors = details.orEmpty().mapNotNull { detail ->
                 val path = detail.path?.takeIf(String::isNotBlank) ?: return@mapNotNull null
                 path to (detail.message?.takeIf(String::isNotBlank) ?: message)

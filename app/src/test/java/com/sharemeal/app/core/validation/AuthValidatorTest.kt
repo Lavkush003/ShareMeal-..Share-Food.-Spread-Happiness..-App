@@ -128,4 +128,49 @@ class AuthValidatorTest {
         )
         assertEquals(R.string.error_capacity_required, result.fieldErrors[AuthField.CAPACITY])
     }
+
+    @Test
+    fun `password validation rejects passwords without uppercase or numbers`() {
+        val noUpperResult = AuthValidator.validateDonorRegistration(
+            fullName = "Aarav Sharma",
+            organizationName = "",
+            email = "aarav@example.com",
+            mobile = "9876543210",
+            password = "password123",
+            confirmPassword = "password123",
+            category = DonorCategory.INDIVIDUAL_DONOR,
+            address = validAddress
+        )
+        assertEquals(R.string.error_password_weak, noUpperResult.fieldErrors[AuthField.PASSWORD])
+
+        val noDigitResult = AuthValidator.validateDonorRegistration(
+            fullName = "Aarav Sharma",
+            organizationName = "",
+            email = "aarav@example.com",
+            mobile = "9876543210",
+            password = "PasswordText",
+            confirmPassword = "PasswordText",
+            category = DonorCategory.INDIVIDUAL_DONOR,
+            address = validAddress
+        )
+        assertEquals(R.string.error_password_weak, noDigitResult.fieldErrors[AuthField.PASSWORD])
+    }
+
+    @Test
+    fun `address validation rejects single character address fields`() {
+        val shortAddress = validAddress.copy(line1 = "A", city = "B", state = "C")
+        val result = AuthValidator.validateDonorRegistration(
+            fullName = "Aarav Sharma",
+            organizationName = "",
+            email = "aarav@example.com",
+            mobile = "9876543210",
+            password = "ShareMeal123!",
+            confirmPassword = "ShareMeal123!",
+            category = DonorCategory.INDIVIDUAL_DONOR,
+            address = shortAddress
+        )
+        assertEquals(R.string.error_address_required, result.fieldErrors[AuthField.ADDRESS_LINE])
+        assertEquals(R.string.error_city_required, result.fieldErrors[AuthField.CITY])
+        assertEquals(R.string.error_state_required, result.fieldErrors[AuthField.STATE])
+    }
 }

@@ -22,6 +22,7 @@ import com.sharemeal.app.core.session.SessionViewModel
 import com.sharemeal.app.core.ui.Spacing
 import com.sharemeal.app.core.ui.components.FeaturePlaceholderScreen
 import com.sharemeal.app.core.ui.components.MockModeBanner
+import com.sharemeal.app.core.ui.components.PartnerNgosScreen
 import com.sharemeal.app.domain.model.GeoPoint
 import com.sharemeal.app.domain.model.UserRole
 import com.sharemeal.app.feature.authentication.ForgotPasswordScreen
@@ -32,6 +33,7 @@ import com.sharemeal.app.feature.dashboard.DonorDashboardScreen
 import com.sharemeal.app.feature.dashboard.NgoDashboardScreen
 import com.sharemeal.app.feature.discovery.DonationDetailScreen
 import com.sharemeal.app.feature.discovery.FoodDiscoveryScreen
+import com.sharemeal.app.feature.donation.DonorDonationsScreen
 import com.sharemeal.app.feature.donation.FoodDonationScreen
 import com.sharemeal.app.feature.location.LocationPickerScreen
 import com.sharemeal.app.feature.maps.DonationMapScreen
@@ -69,6 +71,7 @@ fun ShareMealApp(
 ) {
     val sessionViewModel: SessionViewModel = hiltViewModel()
     val isSessionRestored by sessionViewModel.isSessionRestored.collectAsStateWithLifecycle()
+    val currentSession by sessionViewModel.session.collectAsStateWithLifecycle()
 
     LaunchedEffect(deepLinkRoute, isSessionRestored) {
         if (deepLinkRoute == null || !isSessionRestored) return@LaunchedEffect
@@ -119,7 +122,8 @@ fun ShareMealApp(
                 composable(Routes.WELCOME) {
                     WelcomeScreen(
                         onLogin = { navController.navigate(Routes.LOGIN) },
-                        onRegister = { navController.navigate(Routes.REGISTER) }
+                        onRegister = { navController.navigate(Routes.REGISTER) },
+                        onExploreNgos = { navController.navigate(Routes.PARTNER_NGOS) }
                     )
                 }
 
@@ -189,7 +193,8 @@ fun ShareMealApp(
                             onHistory = { navController.navigate(Routes.DONOR_HISTORY) },
                             onNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
                             onProfile = { navController.navigate(Routes.PROFILE) },
-                            onSettings = { navController.navigate(Routes.SETTINGS) }
+                            onSettings = { navController.navigate(Routes.SETTINGS) },
+                            onExploreNgos = { navController.navigate(Routes.PARTNER_NGOS) }
                         )
                     }
                 }
@@ -207,7 +212,8 @@ fun ShareMealApp(
                             onHistory = { navController.navigate(Routes.NGO_HISTORY) },
                             onNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
                             onProfile = { navController.navigate(Routes.PROFILE) },
-                            onSettings = { navController.navigate(Routes.SETTINGS) }
+                            onSettings = { navController.navigate(Routes.SETTINGS) },
+                            onExploreNgos = { navController.navigate(Routes.PARTNER_NGOS) }
                         )
                     }
                 }
@@ -219,7 +225,10 @@ fun ShareMealApp(
                     ) {
                         FoodDonationScreen(
                             onBack = { navController.popBackStack() },
-                            onPublished = { navController.popBackStack() }
+                            onPublished = {
+                                navController.popBackStack()
+                                navController.navigate(Routes.DONOR_DONATIONS)
+                            }
                         )
                     }
                 }
@@ -229,10 +238,12 @@ fun ShareMealApp(
                         requiredRole = UserRole.DONOR,
                         navController = navController
                     ) {
-                        FeaturePlaceholderScreen(
-                            title = stringResource(R.string.donor_action_donations_title),
-                            description = stringResource(R.string.donor_action_donations_body),
-                            onBack = { navController.popBackStack() }
+                        DonorDonationsScreen(
+                            onBack = { navController.popBackStack() },
+                            onAddDonation = { navController.navigate(Routes.DONOR_ADD_DONATION) },
+                            onDonationSelected = { donationId ->
+                                navController.navigate(Routes.donationDetailRoute(donationId))
+                            }
                         )
                     }
                 }
@@ -514,7 +525,7 @@ fun ShareMealApp(
                         ProfileScreen(
                             onBack = { navController.popBackStack() },
                             onLoggedOut = {
-                                navController.navigateToWelcomeAndClear()
+                                navController.navigateToLoginAndClear()
                             },
                             onOpenVerification = {
                                 navController.navigate(Routes.NGO_VERIFICATION)
@@ -533,6 +544,10 @@ fun ShareMealApp(
                     ) {
                         NgoVerificationScreen(onBack = { navController.popBackStack() })
                     }
+                }
+
+                composable(Routes.PARTNER_NGOS) {
+                    PartnerNgosScreen(onBack = { navController.popBackStack() })
                 }
 
                 composable(Routes.SAFETY_REPORTS) {
@@ -623,11 +638,13 @@ fun ShareMealApp(
                 }
             }
 
-            SyncStatusBanner(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = Spacing.sm)
-            )
+            if (currentSession != null) {
+                SyncStatusBanner(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = Spacing.sm)
+                )
+            }
 
             if (isMockMode) {
                 MockModeBanner(
@@ -657,7 +674,7 @@ private fun SessionRoute(
     LaunchedEffect(isRestored, currentSession, requiredRole) {
         if (!isRestored) return@LaunchedEffect
         when {
-            currentSession == null -> navController.navigateToWelcomeAndClear()
+            currentSession == null -> navController.navigateToLoginAndClear()
             requiredRole != null && currentSession.role != requiredRole -> {
                 navController.navigateToDashboard(currentSession.role)
             }
@@ -688,10 +705,16 @@ private fun NavHostController.navigateToLoginFromRegistration() {
     }
 }
 
+private fun NavHostController.navigateToLoginAndClear() {
+    navigate(Routes.LOGIN) {
+        popUpTo(0) { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
 private fun NavHostController.navigateToWelcomeAndClear() {
-    val graphId = graph.id
     navigate(Routes.WELCOME) {
-        popUpTo(graphId) { inclusive = true }
+        popUpTo(0) { inclusive = true }
         launchSingleTop = true
     }
 }

@@ -36,8 +36,6 @@ class ConnectivityNetworkMonitor @Inject constructor(
         ) {
             _isOnline.value = networkCapabilities.hasCapability(
                 NetworkCapabilities.NET_CAPABILITY_INTERNET
-            ) && networkCapabilities.hasCapability(
-                NetworkCapabilities.NET_CAPABILITY_VALIDATED
             )
         }
     }
@@ -51,8 +49,7 @@ class ConnectivityNetworkMonitor @Inject constructor(
     private fun isCurrentlyOnline(): Boolean {
         val manager = connectivityManager ?: return false
         val network = manager.activeNetwork ?: return false
-        val capabilities = manager.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val capabilities = manager.getNetworkCapabilities(network) ?: return true
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 }

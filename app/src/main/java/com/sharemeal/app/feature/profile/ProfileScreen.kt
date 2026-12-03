@@ -98,15 +98,28 @@ fun ProfileScreen(
             }
 
             user == null -> {
-                ErrorState(
-                    title = stringResource(R.string.profile_screen_title),
-                    message = state.errorMessageRes?.let { stringResource(it) }
-                        ?: stringResource(R.string.error_generic),
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
-                    onRetry = viewModel::loadProfile
-                )
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    ErrorState(
+                        title = stringResource(R.string.profile_screen_title),
+                        message = state.errorMessageRes?.let { stringResource(it) }
+                            ?: stringResource(R.string.error_generic),
+                        onRetry = viewModel::loadProfile
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.md))
+                    ShareMealOutlinedButton(
+                        text = stringResource(R.string.action_logout),
+                        onClick = viewModel::logout,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.xl)
+                    )
+                }
             }
 
             else -> {

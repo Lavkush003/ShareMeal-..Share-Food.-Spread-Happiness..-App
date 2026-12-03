@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ShareMeal</string>
+    <string name="app_name">DonateFood</string>
     <string name="app_tagline">Share Food. Spread Happiness.</string>
     <string name="action_back">Back</string>
     <string name="action_retry">Retry</string>

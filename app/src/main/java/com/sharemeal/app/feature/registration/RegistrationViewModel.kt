@@ -241,9 +241,13 @@ class RegistrationViewModel @Inject constructor(
                 }
 
                 is AppResult.Failure -> {
+                    val fieldErrors = if (result.error is AppError.Validation) {
+                        mapServerFieldErrors(result.error.fieldErrors)
+                    } else emptyMap()
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            donorFieldErrors = fieldErrors,
                             errorMessageRes = result.error.registrationMessageRes()
                         )
                     }
@@ -299,15 +303,40 @@ class RegistrationViewModel @Inject constructor(
                 }
 
                 is AppResult.Failure -> {
+                    val fieldErrors = if (result.error is AppError.Validation) {
+                        mapServerFieldErrors(result.error.fieldErrors)
+                    } else emptyMap()
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            ngoFieldErrors = fieldErrors,
                             errorMessageRes = result.error.registrationMessageRes()
                         )
                     }
                 }
             }
         }
+    }
+
+    private fun mapServerFieldErrors(serverErrors: Map<String, String>): Map<AuthField, Int> {
+        val map = mutableMapOf<AuthField, Int>()
+        serverErrors.keys.forEach { path ->
+            when {
+                path.contains("email") -> map[AuthField.EMAIL] = R.string.error_email_invalid
+                path.contains("password") -> map[AuthField.PASSWORD] = R.string.error_password_weak
+                path.contains("phone") || path.contains("mobile") -> map[AuthField.MOBILE] = R.string.error_mobile_invalid
+                path.contains("fullName") -> map[AuthField.FULL_NAME] = R.string.error_name_invalid
+                path.contains("ngoName") -> map[AuthField.NGO_NAME] = R.string.error_ngo_name_invalid
+                path.contains("contactPersonName") -> map[AuthField.CONTACT_PERSON] = R.string.error_name_invalid
+                path.contains("operatingArea") -> map[AuthField.OPERATING_AREA] = R.string.error_operating_area_required
+                path.contains("capacity") -> map[AuthField.CAPACITY] = R.string.error_capacity_required
+                path.contains("pinCode") -> map[AuthField.PIN_CODE] = R.string.error_pin_invalid
+                path.contains("line1") || path.contains("address") -> map[AuthField.ADDRESS_LINE] = R.string.error_address_required
+                path.contains("city") -> map[AuthField.CITY] = R.string.error_city_required
+                path.contains("state") -> map[AuthField.STATE] = R.string.error_state_required
+            }
+        }
+        return map
     }
 
     private fun AppError.registrationMessageRes(): Int = when (this) {

@@ -57,7 +57,8 @@ const registerNgo = z.object({
   contactPersonName: z.string().min(2).max(100),
   address,
   operatingArea: z.string().min(2).max(120),
-  estimatedDistributionCapacity: z.string().min(2).max(160)
+  estimatedDistributionCapacity: z.string().min(2).max(160),
+  verificationDocumentInfo: z.string().max(500).optional().default('')
 });
 
 const login = z.object({

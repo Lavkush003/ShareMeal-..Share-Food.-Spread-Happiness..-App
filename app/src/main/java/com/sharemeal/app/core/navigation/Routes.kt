@@ -36,6 +36,7 @@ object Routes {
     const val NOTIFICATION_PREFERENCES = "notifications/preferences"
     const val PROFILE = "profile"
     const val NGO_VERIFICATION = "ngo/verification"
+    const val PARTNER_NGOS = "ngos/partner"
     const val SAFETY_REPORTS = "safety/reports"
     const val ARG_REPORT_DONATION_ID = "reportDonationId"
     const val SAFETY_REPORT_ADD = "safety/reports/add?donationId={$ARG_REPORT_DONATION_ID}"

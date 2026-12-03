@@ -14,6 +14,7 @@ import com.sharemeal.app.domain.model.NgoVerificationSubmission
 import com.sharemeal.app.domain.model.ProfileUpdate
 import com.sharemeal.app.domain.model.User
 import com.sharemeal.app.domain.repository.UserRepository
+import com.sharemeal.app.data.user.MockUserRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,8 @@ class ApiUserRepository @Inject constructor(
     private val api: ShareMealApi,
     private val dao: ShareMealDao,
     private val sessionManager: SessionManager,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    private val mockUserRepository: MockUserRepository
 ) : UserRepository {
 
     private val _currentUser = MutableStateFlow<User?>(null)
@@ -40,6 +42,7 @@ class ApiUserRepository @Inject constructor(
         repositoryScope.launch {
             sessionManager.session.collect { session ->
                 _currentUser.value = session?.let { cachedUser(it.userId) }
+                    ?: mockUserRepository.currentUser.value
             }
         }
     }
@@ -47,11 +50,23 @@ class ApiUserRepository @Inject constructor(
     override suspend fun getCurrentUser(): AppResult<User> {
         val session = when (val result = requireSession(sessionManager)) {
             is AppResult.Success -> result.data
-            is AppResult.Failure -> return result
+            is AppResult.Failure -> {
+                return when (val mockResult = mockUserRepository.getCurrentUser()) {
+                    is AppResult.Success -> mockResult
+                    is AppResult.Failure -> result
+                }
+            }
         }
         val cached: suspend () -> AppResult<User> = {
             cachedUser(session.userId)?.let { AppResult.Success(it) }
-                ?: AppResult.Failure(AppError.NotFound("User profile is not cached."))
+                ?: when (val mockResult = mockUserRepository.getCurrentUser()) {
+                    is AppResult.Success -> {
+                        runCatching { dao.cacheUser(mockResult.data) }
+                        _currentUser.value = mockResult.data
+                        mockResult
+                    }
+                    is AppResult.Failure -> mockResult
+                }
         }
         if (!networkMonitor.isOnline.value) return cached()
         return when (val result = executeApi { api.getMe() }) {
@@ -62,7 +77,13 @@ class ApiUserRepository @Inject constructor(
                 AppResult.Success(user)
             }
 
-            is AppResult.Failure -> result.error.onNetworkFailure(cached)
+            is AppResult.Failure -> {
+                if (result.error is AppError.Network || result.error is AppError.NotFound || result.error is AppError.Unknown) {
+                    cached()
+                } else {
+                    AppResult.Failure(result.error)
+                }
+            }
         }
     }
 

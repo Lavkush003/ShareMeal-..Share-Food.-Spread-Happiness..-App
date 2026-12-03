@@ -41,6 +41,7 @@ fun DonorDashboardScreen(
     onNotifications: () -> Unit,
     onProfile: () -> Unit,
     onSettings: () -> Unit,
+    onExploreNgos: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val actions = listOf(
@@ -126,6 +127,12 @@ fun DonorDashboardScreen(
                 )
             }
             item {
+                com.sharemeal.app.core.ui.components.ShareMealTopHeroBanner(
+                    onDonateFood = onAddDonation,
+                    onExploreNgos = onExploreNgos
+                )
+            }
+            item {
                 InfoBanner(message = stringResource(R.string.donor_dashboard_preview_note))
             }
             item {
@@ -141,6 +148,9 @@ fun DonorDashboardScreen(
                     icon = action.icon,
                     onClick = action.onClick
                 )
+            }
+            item {
+                com.sharemeal.app.core.ui.components.ExplorePartnerNgosCard(onClick = onExploreNgos)
             }
         }
     }

@@ -112,9 +112,13 @@ class AuthenticationViewModel @Inject constructor(
                 }
 
                 is AppResult.Failure -> {
+                    val fieldErrors = if (result.error is AppError.Validation) {
+                        mapServerFieldErrors(result.error.fieldErrors)
+                    } else emptyMap()
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            fieldErrors = fieldErrors,
                             errorMessageRes = result.error.loginMessageRes()
                         )
                     }
@@ -179,6 +183,17 @@ class AuthenticationViewModel @Inject constructor(
             authenticationRepository.logout()
             _events.emit(AuthenticationEvent.LoggedOut)
         }
+    }
+
+    private fun mapServerFieldErrors(serverErrors: Map<String, String>): Map<AuthField, Int> {
+        val map = mutableMapOf<AuthField, Int>()
+        serverErrors.keys.forEach { path ->
+            when {
+                path.contains("email") -> map[AuthField.EMAIL] = R.string.error_email_invalid
+                path.contains("password") -> map[AuthField.PASSWORD] = R.string.error_password_weak
+            }
+        }
+        return map
     }
 
     private fun AppError.loginMessageRes(): Int = when (this) {

@@ -22,6 +22,10 @@ import com.sharemeal.app.R
 import com.sharemeal.app.core.ui.Spacing
 import com.sharemeal.app.domain.model.SyncState
 
+import androidx.compose.ui.text.font.FontWeight
+import com.sharemeal.app.ui.theme.SoftAmberBannerBg
+import com.sharemeal.app.ui.theme.SoftAmberBannerText
+
 @Composable
 fun SyncStatusBanner(
     modifier: Modifier = Modifier,
@@ -43,9 +47,9 @@ fun SyncStatusBanner(
     Surface(
         modifier = modifier.wrapContentWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shadowElevation = 4.dp
+        color = SoftAmberBannerBg,
+        contentColor = SoftAmberBannerText,
+        shadowElevation = 2.dp
     ) {
         Row(
             modifier = Modifier.padding(
@@ -56,12 +60,18 @@ fun SyncStatusBanner(
         ) {
             Text(
                 text = message,
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                color = SoftAmberBannerText,
+                fontWeight = FontWeight.SemiBold
             )
             if (status.state != SyncState.OFFLINE) {
                 Spacer(modifier = Modifier.width(Spacing.sm))
                 TextButton(onClick = viewModel::retry) {
-                    Text(text = stringResource(R.string.sync_action_retry))
+                    Text(
+                        text = stringResource(R.string.sync_action_retry),
+                        color = SoftAmberBannerText,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

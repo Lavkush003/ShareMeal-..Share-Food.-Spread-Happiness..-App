@@ -1,6 +1,7 @@
 package com.sharemeal.app.data.api
 
 import com.sharemeal.app.core.media.ImageReference
+import com.sharemeal.app.core.validation.AuthValidator
 import com.sharemeal.app.domain.model.AccountStatus
 import com.sharemeal.app.domain.model.Address
 import com.sharemeal.app.domain.model.AppNotification
@@ -753,7 +754,7 @@ object ApiMappers {
         put("displayName", request.fullName)
         put("fullName", request.fullName)
         put("organizationName", request.organizationName ?: "")
-        put("phone", request.mobile)
+        put("phone", AuthValidator.normalizeMobile(request.mobile))
         put("category", backendDonorCategory(request.category))
         put("address", addressBody(request.address))
         request.verificationCategory?.let { put("verificationCategory", it.name) }
@@ -768,7 +769,7 @@ object ApiMappers {
         put("ngoName", request.ngoName)
         put("registrationNumber", request.registrationNumber ?: "")
         put("contactPersonName", request.contactPersonName)
-        put("phone", request.mobile)
+        put("phone", AuthValidator.normalizeMobile(request.mobile))
         put("address", addressBody(request.address))
         put("operatingArea", request.operatingArea)
         put("estimatedDistributionCapacity", request.estimatedDistributionCapacity)

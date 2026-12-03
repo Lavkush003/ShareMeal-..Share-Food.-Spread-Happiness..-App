@@ -18,7 +18,8 @@ object AuthValidator {
     private val emailPattern = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
     private val mobilePattern = Regex("^[6-9]\\d{9}$")
     private val pinPattern = Regex("^[1-9]\\d{5}$")
-    private val letterPattern = Regex("[A-Za-z]")
+    private val upperCasePattern = Regex("[A-Z]")
+    private val lowerCasePattern = Regex("[a-z]")
     private val digitPattern = Regex("\\d")
 
     fun normalizeEmail(email: String): String = email.trim().lowercase()
@@ -137,13 +138,13 @@ object AuthValidator {
         address: Address,
         errors: MutableMap<AuthField, Int>
     ) {
-        if (address.line1.isBlank()) {
+        if (address.line1.trim().length < 2) {
             errors[AuthField.ADDRESS_LINE] = R.string.error_address_required
         }
-        if (address.city.isBlank()) {
+        if (address.city.trim().length < 2) {
             errors[AuthField.CITY] = R.string.error_city_required
         }
-        if (address.state.isBlank()) {
+        if (address.state.trim().length < 2) {
             errors[AuthField.STATE] = R.string.error_state_required
         }
         if (!pinPattern.matches(address.pinCode.trim())) {
@@ -176,7 +177,8 @@ object AuthValidator {
         return when {
             password.isBlank() -> R.string.error_password_required
             password.length < 8 ||
-                !letterPattern.containsMatchIn(password) ||
+                !upperCasePattern.containsMatchIn(password) ||
+                !lowerCasePattern.containsMatchIn(password) ||
                 !digitPattern.containsMatchIn(password) -> R.string.error_password_weak
             else -> null
         }

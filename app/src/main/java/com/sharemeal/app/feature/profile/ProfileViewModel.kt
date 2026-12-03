@@ -218,8 +218,8 @@ class ProfileViewModel @Inject constructor(
 
     fun logout() {
         viewModelScope.launch {
-            authenticationRepository.logout()
             _events.emit(ProfileEvent.LoggedOut)
+            authenticationRepository.logout()
         }
     }
 

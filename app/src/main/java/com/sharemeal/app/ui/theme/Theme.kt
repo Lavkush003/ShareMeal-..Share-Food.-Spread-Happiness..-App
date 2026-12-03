@@ -8,33 +8,32 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val LightColors = lightColorScheme(
-    primary = EmeraldPrimary,
-    onPrimary = PureWhite,
-    primaryContainer = EmeraldBright,
-    onPrimaryContainer = Color(0xFF002114),
-    secondary = Color(0xFF4C6358),
-    onSecondary = PureWhite,
-    secondaryContainer = MintContainer,
-    onSecondaryContainer = Color(0xFF092017),
-    tertiary = Color(0xFF3D6373),
-    onTertiary = PureWhite,
-    tertiaryContainer = Color(0xFFC1E8FB),
-    onTertiaryContainer = Color(0xFF001F29),
-    background = Color(0xFFF7FBF7),
-    onBackground = Charcoal,
-    surface = Color(0xFFF7FBF7),
-    onSurface = Charcoal,
-    surfaceVariant = Color(0xFFDDE5DD),
-    onSurfaceVariant = Color(0xFF414941),
-    outline = Color(0xFF717970),
-    error = ErrorRed,
-    onError = PureWhite,
-    errorContainer = ErrorContainerLight,
-    onErrorContainer = OnErrorContainerLight
+    primary = PrimaryForestGreen,
+    onPrimary = SurfaceWhite,
+    primaryContainer = PrimaryForestGreen,
+    onPrimaryContainer = SurfaceWhite,
+    secondary = SecondaryGreen,
+    onSecondary = SurfaceWhite,
+    secondaryContainer = LightGreen,
+    onSecondaryContainer = PrimaryForestGreen,
+    tertiary = WarmOrangeAccent,
+    onTertiary = DarkText,
+    tertiaryContainer = LightGreen,
+    onTertiaryContainer = DarkText,
+    background = BackgroundCream,
+    onBackground = DarkText,
+    surface = SurfaceWhite,
+    onSurface = DarkText,
+    surfaceVariant = SurfaceWhite,
+    onSurfaceVariant = SecondaryText,
+    outline = BorderColor,
+    error = ErrorColor,
+    onError = SurfaceWhite,
+    errorContainer = LightGreen,
+    onErrorContainer = ErrorColor
 )
 
 private val DarkColors = darkColorScheme(
@@ -46,19 +45,19 @@ private val DarkColors = darkColorScheme(
     onSecondary = DarkOnSecondary,
     secondaryContainer = DarkSecondaryContainer,
     onSecondaryContainer = DarkOnSecondaryContainer,
-    tertiary = DarkTertiary,
-    onTertiary = DarkOnTertiary,
+    tertiary = WarmOrangeAccent,
+    onTertiary = DarkOnPrimary,
     background = DarkBackground,
     onBackground = DarkOnBackground,
-    surface = DarkBackground,
-    onSurface = DarkOnBackground,
+    surface = DarkSurface,
+    onSurface = DarkOnSurface,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
-    outline = DarkOutline,
-    error = DarkError,
-    onError = DarkOnError,
-    errorContainer = DarkErrorContainer,
-    onErrorContainer = DarkOnErrorContainer
+    outline = DarkBorder,
+    error = ErrorColor,
+    onError = SurfaceWhite,
+    errorContainer = DarkSurfaceVariant,
+    onErrorContainer = ErrorColor
 )
 
 @Composable

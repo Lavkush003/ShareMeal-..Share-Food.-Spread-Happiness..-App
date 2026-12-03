@@ -134,6 +134,7 @@ async function createProfile(role, data, user) {
       address,
       operatingArea: data.operatingArea,
       estimatedDistributionCapacity: data.estimatedDistributionCapacity,
+      verificationDocumentInfo: data.verificationDocumentInfo ?? '',
       location: {
         type: 'Point',
         coordinates: [address.longitude ?? 0, address.latitude ?? 0]

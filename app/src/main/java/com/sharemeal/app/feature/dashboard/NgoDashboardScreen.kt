@@ -73,6 +73,7 @@ fun NgoDashboardScreen(
     onNotifications: () -> Unit,
     onProfile: () -> Unit,
     onSettings: () -> Unit,
+    onExploreNgos: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: NgoDashboardViewModel = hiltViewModel()
 ) {
@@ -284,6 +285,10 @@ fun NgoDashboardScreen(
                             ActivityCard(activity = activity)
                         }
                     }
+                }
+
+                item {
+                    com.sharemeal.app.core.ui.components.ExplorePartnerNgosCard(onClick = onExploreNgos)
                 }
 
                 item {

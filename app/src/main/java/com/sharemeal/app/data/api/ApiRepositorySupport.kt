@@ -38,8 +38,9 @@ import kotlinx.serialization.json.put
 
 internal val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-internal fun requireSession(sessionManager: SessionManager): AppResult<AuthSession> {
+internal suspend fun requireSession(sessionManager: SessionManager): AppResult<AuthSession> {
     val session = sessionManager.session.value
+        ?: sessionManager.restoreSession()
         ?: return AppResult.Failure(AppError.Unauthorized())
     return AppResult.Success(session)
 }

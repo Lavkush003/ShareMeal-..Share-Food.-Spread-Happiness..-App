@@ -5,9 +5,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.VisualTransformation
 
@@ -34,9 +36,9 @@ fun ShareMealTextField(
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
-        label = { Text(text = label) },
+        label = { Text(text = label, color = Color.Black) },
         placeholder = if (placeholder != null) {
-            { Text(text = placeholder) }
+            { Text(text = placeholder, color = Color.Black.copy(alpha = 0.5f)) }
         } else {
             null
         },
@@ -44,7 +46,8 @@ fun ShareMealTextField(
             {
                 Icon(
                     imageVector = leadingIcon,
-                    contentDescription = null
+                    contentDescription = null,
+                    tint = Color.Black
                 )
             }
         } else {
@@ -62,6 +65,17 @@ fun ShareMealTextField(
         singleLine = singleLine,
         minLines = minLines,
         maxLines = maxLines,
-        shape = MaterialTheme.shapes.medium
+        shape = MaterialTheme.shapes.medium,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Color.Black,
+            unfocusedBorderColor = Color.Black,
+            focusedTextColor = Color.Black,
+            unfocusedTextColor = Color.Black,
+            focusedLabelColor = Color.Black,
+            unfocusedLabelColor = Color.Black,
+            cursorColor = Color.Black,
+            errorBorderColor = MaterialTheme.colorScheme.error,
+            errorTextColor = Color.Black
+        )
     )
 }

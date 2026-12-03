@@ -7,7 +7,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,12 +16,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+import com.sharemeal.app.ui.theme.WarmOrangeAccent
+
 @Composable
 fun ShareMealLogo(
     modifier: Modifier = Modifier,
     size: Dp = 80.dp,
-    containerColor: Color = MaterialTheme.colorScheme.primary,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    containerColor: Color = WarmOrangeAccent,
+    contentColor: Color = Color.White,
     icon: ImageVector = Icons.Rounded.VolunteerActivism
 ) {
     Box(

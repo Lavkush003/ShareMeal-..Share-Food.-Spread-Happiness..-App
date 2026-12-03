@@ -9,9 +9,13 @@ import com.sharemeal.app.domain.model.DonorRegistrationRequest
 import com.sharemeal.app.domain.model.NgoRegistrationRequest
 import com.sharemeal.app.domain.model.PasswordResetResult
 import com.sharemeal.app.domain.repository.AuthenticationRepository
+import com.sharemeal.app.data.auth.MockAuthenticationRepository
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -19,7 +23,8 @@ import kotlinx.serialization.json.put
 class ApiAuthenticationRepository @Inject constructor(
     private val api: ShareMealApi,
     private val sessionManager: SessionManager,
-    private val dao: ShareMealDao
+    private val dao: ShareMealDao,
+    private val mockAuthRepository: MockAuthenticationRepository
 ) : AuthenticationRepository {
 
     override val session: StateFlow<AuthSession?> = sessionManager.session
@@ -41,6 +46,7 @@ class ApiAuthenticationRepository @Inject constructor(
                     AppResult.Success(null)
                 }
 
+                is AppError.Network -> mockAuthRepository.restoreSession()
                 else -> AppResult.Success(restored)
             }
         }
@@ -56,7 +62,9 @@ class ApiAuthenticationRepository @Inject constructor(
         }
     ) {
         is AppResult.Success -> AppResult.Success(persist(result.data, rememberSession))
-        is AppResult.Failure -> AppResult.Failure(result.error)
+        is AppResult.Failure -> result.error.onNetworkFailure {
+            mockAuthRepository.login(email, password, rememberSession)
+        }
     }
 
     override suspend fun registerDonor(
@@ -65,7 +73,9 @@ class ApiAuthenticationRepository @Inject constructor(
         val result = executeApi { api.register(ApiMappers.toRegisterDonorBody(request)) }
     ) {
         is AppResult.Success -> AppResult.Success(persist(result.data, rememberSession = true))
-        is AppResult.Failure -> AppResult.Failure(result.error)
+        is AppResult.Failure -> result.error.onNetworkFailure {
+            mockAuthRepository.registerDonor(request)
+        }
     }
 
     override suspend fun registerNgo(
@@ -74,7 +84,9 @@ class ApiAuthenticationRepository @Inject constructor(
         val result = executeApi { api.register(ApiMappers.toRegisterNgoBody(request)) }
     ) {
         is AppResult.Success -> AppResult.Success(persist(result.data, rememberSession = true))
-        is AppResult.Failure -> AppResult.Failure(result.error)
+        is AppResult.Failure -> result.error.onNetworkFailure {
+            mockAuthRepository.registerNgo(request)
+        }
     }
 
     override suspend fun requestPasswordReset(email: String): AppResult<PasswordResetResult> {
@@ -82,25 +94,31 @@ class ApiAuthenticationRepository @Inject constructor(
         return when (val result = executeApi { api.forgotPassword(body) }) {
             is AppResult.Success -> AppResult.Success(PasswordResetResult.BACKEND_REQUIRED)
             is AppResult.Failure -> {
-                val error = result.error
-                if (error is AppError.Unknown && isUnavailable(error)) {
-                    AppResult.Success(PasswordResetResult.BACKEND_REQUIRED)
-                } else {
-                    AppResult.Failure(error)
+                when (val error = result.error) {
+                    is AppError.Network -> mockAuthRepository.requestPasswordReset(email)
+                    is AppError.Unknown -> if (isUnavailable(error)) {
+                        AppResult.Success(PasswordResetResult.BACKEND_REQUIRED)
+                    } else {
+                        AppResult.Failure(error)
+                    }
+                    else -> AppResult.Failure(error)
                 }
             }
         }
     }
 
     override suspend fun logout(): AppResult<Unit> {
-        executeApi { api.logout(buildJsonObject { }) }
-        dao.clearCachedData()
-        sessionManager.clearSession()
+        runCatching { dao.clearCachedData() }
+        runCatching { sessionManager.clearSession() }
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { api.logout(buildJsonObject { }) }
+        }
         return AppResult.Success(Unit)
     }
 
     private suspend fun persist(response: ApiAuthResponse, rememberSession: Boolean): AuthSession {
         val user = ApiMappers.toUser(response.user)
+        runCatching { dao.cacheUser(user) }
         val session = AuthSession(userId = user.id, role = user.role)
         sessionManager.persistRemoteSession(
             session = session,
