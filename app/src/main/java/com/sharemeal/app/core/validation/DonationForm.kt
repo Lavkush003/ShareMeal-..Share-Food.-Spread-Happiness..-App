@@ -28,5 +28,6 @@ data class DonationForm(
     val pinCode: String = "",
     val contactPerson: String = "",
     val contactPhone: String = "",
-    val specialInstructions: String = ""
+    val specialInstructions: String = "",
+    val isUrgent: Boolean = false
 )

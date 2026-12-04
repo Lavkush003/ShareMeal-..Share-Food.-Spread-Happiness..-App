@@ -60,8 +60,10 @@ object AppModule {
         .addMigrations(
             ShareMealDatabase.MIGRATION_1_2,
             ShareMealDatabase.MIGRATION_2_3,
-            ShareMealDatabase.MIGRATION_3_4
+            ShareMealDatabase.MIGRATION_3_4,
+            ShareMealDatabase.MIGRATION_4_5
         )
+        .fallbackToDestructiveMigration()
         .build()
 
     @Provides

@@ -55,6 +55,7 @@ data class FoodDonationEntity(
     @ColumnInfo(name = "special_instructions") val specialInstructions: String?,
     val status: String,
     @ColumnInfo(name = "remaining_quantity") val remainingQuantity: Int,
+    @ColumnInfo(name = "is_urgent") val isUrgent: Boolean = false,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "is_draft") val isDraft: Boolean = false,
     @ColumnInfo(name = "updated_at") val updatedAt: Long = createdAt,

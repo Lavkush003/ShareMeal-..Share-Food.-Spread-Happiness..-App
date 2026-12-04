@@ -254,6 +254,15 @@ class DonationFormViewModel @Inject constructor(
         }
     }
 
+    fun onUrgentToggle(urgent: Boolean) {
+        _uiState.update { state ->
+            state.copy(
+                form = state.form.copy(isUrgent = urgent),
+                errorMessageRes = null
+            )
+        }
+    }
+
     fun saveDraft() {
         viewModelScope.launch {
             when (draftRepository.saveDraft(currentDraft())) {
@@ -284,6 +293,52 @@ class DonationFormViewModel @Inject constructor(
 
                 is AppResult.Failure -> _uiState.update {
                     it.copy(draftMessageRes = R.string.error_generic)
+                }
+            }
+        }
+    }
+
+    fun loadLastDonationAsTemplate() {
+        viewModelScope.launch {
+            val donations = donationRepository.donations.value
+            val lastDonation = donations.firstOrNull()
+            if (lastDonation != null) {
+                val draft = DonationDraft(
+                    title = lastDonation.title,
+                    description = lastDonation.description,
+                    category = lastDonation.category,
+                    images = lastDonation.images,
+                    quantity = lastDonation.quantity,
+                    quantityUnit = lastDonation.quantityUnit,
+                    customQuantityUnit = lastDonation.customQuantityUnit,
+                    classification = lastDonation.classification,
+                    preparedAt = lastDonation.preparedAt,
+                    pickupWindowStart = lastDonation.pickupWindowStart,
+                    pickupDeadline = lastDonation.pickupDeadline,
+                    storageConditions = lastDonation.storageConditions,
+                    packaging = lastDonation.packaging,
+                    allergenInformation = lastDonation.allergenInformation,
+                    foodConditionDeclared = true,
+                    pickupAddress = lastDonation.pickupAddress,
+                    city = lastDonation.city,
+                    state = lastDonation.state,
+                    pinCode = lastDonation.pinCode,
+                    contactPerson = lastDonation.contactPerson,
+                    contactPhone = lastDonation.contactPhone,
+                    specialInstructions = lastDonation.specialInstructions,
+                    isUrgent = lastDonation.isUrgent
+                )
+                _uiState.update {
+                    it.copy(
+                        form = draft.toForm(),
+                        fieldErrors = emptyMap(),
+                        errorMessageRes = null,
+                        draftMessageRes = R.string.donation_template_loaded
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(draftMessageRes = R.string.donation_no_template_found)
                 }
             }
         }
@@ -361,7 +416,8 @@ class DonationFormViewModel @Inject constructor(
             pinCode = form.pinCode.trim(),
             contactPerson = form.contactPerson.trim(),
             contactPhone = form.contactPhone.trim(),
-            specialInstructions = form.specialInstructions.trim().takeIf(String::isNotEmpty)
+            specialInstructions = form.specialInstructions.trim().takeIf(String::isNotEmpty),
+            isUrgent = form.isUrgent
         )
     }
 
@@ -388,7 +444,8 @@ class DonationFormViewModel @Inject constructor(
         pinCode = pinCode,
         contactPerson = contactPerson,
         contactPhone = contactPhone,
-        specialInstructions = specialInstructions.orEmpty()
+        specialInstructions = specialInstructions.orEmpty(),
+        isUrgent = isUrgent
     )
 
     private fun minutesOfDay(timestamp: Long): Int = Calendar.getInstance().apply {

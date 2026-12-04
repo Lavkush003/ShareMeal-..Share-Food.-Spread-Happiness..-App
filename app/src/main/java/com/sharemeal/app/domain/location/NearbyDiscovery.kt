@@ -38,10 +38,11 @@ object NearbyDiscovery {
                 matchesMinQuantity && matchesDistance && matchesDeadline
         }
 
-        return when (query.sortBy) {
+        val sorted = when (query.sortBy) {
             FoodSortOrder.NEAREST -> filtered.sortedBy { it.distanceKm ?: Double.MAX_VALUE }
             FoodSortOrder.EARLIEST_DEADLINE -> filtered.sortedBy { it.donation.pickupDeadline }
             FoodSortOrder.NEWEST -> filtered.sortedByDescending { it.donation.createdAt }
         }
+        return sorted.sortedByDescending { it.donation.isUrgent }
     }
 }

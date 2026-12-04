@@ -86,6 +86,14 @@ fun FoodCard(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(Spacing.xs))
+                if (donation.isUrgent) {
+                    StatusChip(
+                        label = "🚨 URGENT",
+                        containerColor = Color(0xFFFEE2E2),
+                        contentColor = Color(0xFF991B1B)
+                    )
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                }
                 StatusChip(
                     label = donation.status.name,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,

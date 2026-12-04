@@ -32,5 +32,6 @@ data class FoodDonation(
     val location: GeoPoint? = null,
     val status: DonationStatus = DonationStatus.PUBLISHED,
     val remainingQuantity: Int = quantity,
+    val isUrgent: Boolean = false,
     val createdAt: Long
 )

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -174,6 +175,52 @@ fun FoodDonationScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    border = BorderStroke(1.dp, PrimaryForestGreen)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.lg),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "⚡ Quick Repeat Template",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryForestGreen
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Prefill form instantly from your last donation.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.Black.copy(alpha = 0.7f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(Spacing.md))
+                        Button(
+                            onClick = viewModel::loadLastDonationAsTemplate,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryForestGreen)
+                        ) {
+                            Text(
+                                text = "Use Template",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+
             if (state.fieldErrors.isNotEmpty()) {
                 item {
                     FeedbackBanner(
@@ -443,6 +490,12 @@ fun FoodDonationScreen(
                         errorMessage = fieldError(state.fieldErrors, DonationField.CONDITION_DECLARATION),
                         enabled = !state.isPublishing
                     )
+                    Spacer(modifier = Modifier.height(Spacing.md))
+                    EmergencyUrgentToggle(
+                        checked = form.isUrgent,
+                        onCheckedChange = viewModel::onUrgentToggle,
+                        enabled = !state.isPublishing
+                    )
                 }
             }
 
@@ -524,6 +577,8 @@ fun FoodDonationScreen(
                         value = form.specialInstructions,
                         onValueChange = viewModel::onSpecialInstructionsChange,
                         label = stringResource(R.string.donation_field_special_instructions),
+                        placeholder = stringResource(R.string.donation_field_special_instructions_placeholder),
+                        leadingIcon = Icons.Rounded.Info,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         singleLine = false,
                         minLines = 2,
@@ -910,6 +965,46 @@ private fun ConditionDeclaration(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = Spacing.sm, top = Spacing.xs)
             )
+        }
+    }
+}
+
+@Composable
+private fun EmergencyUrgentToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (checked) Color(0xFFFEE2E2) else Color.White,
+        border = BorderStroke(1.dp, if (checked) Color(0xFFDC2626) else Color.Black)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled
+            )
+            Spacer(modifier = Modifier.width(Spacing.sm))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "🚨 Emergency Urgent Pickup (Perishable in 1 Hour)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (checked) Color(0xFF991B1B) else Color.Black
+                )
+                Text(
+                    text = "Pins this donation to the top of the discovery feed with an urgent badge.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Black.copy(alpha = 0.7f)
+                )
+            }
         }
     }
 }

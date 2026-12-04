@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "e298702b31357a1771988973df0d90b6",
+    "identityHash": "09839d15038ebaa7eaf50de903ff57e2",
     "entities": [
       {
         "tableName": "users",
@@ -397,7 +397,7 @@
       },
       {
         "tableName": "food_donations",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `donor_id` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `category` TEXT NOT NULL, `images` TEXT NOT NULL, `quantity` INTEGER NOT NULL, `quantity_unit` TEXT NOT NULL, `custom_quantity_unit` TEXT, `classification` TEXT NOT NULL, `prepared_at` INTEGER NOT NULL, `pickup_window_start` INTEGER NOT NULL, `pickup_deadline` INTEGER NOT NULL, `storage_conditions` TEXT NOT NULL, `packaging` TEXT NOT NULL, `allergen_information` TEXT NOT NULL, `food_condition_declared` INTEGER NOT NULL, `pickup_address` TEXT NOT NULL, `city` TEXT NOT NULL, `state` TEXT NOT NULL, `pin_code` TEXT NOT NULL, `latitude` REAL, `longitude` REAL, `contact_person` TEXT NOT NULL, `contact_phone` TEXT NOT NULL, `special_instructions` TEXT, `status` TEXT NOT NULL, `remaining_quantity` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `is_draft` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `sync_server_id` TEXT, `sync_server_updated_at` INTEGER, `sync_state` TEXT NOT NULL, `sync_is_dirty` INTEGER NOT NULL, `sync_last_error` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`donor_id`) REFERENCES `users`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `donor_id` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `category` TEXT NOT NULL, `images` TEXT NOT NULL, `quantity` INTEGER NOT NULL, `quantity_unit` TEXT NOT NULL, `custom_quantity_unit` TEXT, `classification` TEXT NOT NULL, `prepared_at` INTEGER NOT NULL, `pickup_window_start` INTEGER NOT NULL, `pickup_deadline` INTEGER NOT NULL, `storage_conditions` TEXT NOT NULL, `packaging` TEXT NOT NULL, `allergen_information` TEXT NOT NULL, `food_condition_declared` INTEGER NOT NULL, `pickup_address` TEXT NOT NULL, `city` TEXT NOT NULL, `state` TEXT NOT NULL, `pin_code` TEXT NOT NULL, `latitude` REAL, `longitude` REAL, `contact_person` TEXT NOT NULL, `contact_phone` TEXT NOT NULL, `special_instructions` TEXT, `status` TEXT NOT NULL, `remaining_quantity` INTEGER NOT NULL, `is_urgent` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `is_draft` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `sync_server_id` TEXT, `sync_server_updated_at` INTEGER, `sync_state` TEXT NOT NULL, `sync_is_dirty` INTEGER NOT NULL, `sync_last_error` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`donor_id`) REFERENCES `users`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -560,6 +560,12 @@
           {
             "fieldPath": "remainingQuantity",
             "columnName": "remaining_quantity",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isUrgent",
+            "columnName": "is_urgent",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1529,7 +1535,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e298702b31357a1771988973df0d90b6')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '09839d15038ebaa7eaf50de903ff57e2')"
     ]
   }
 }

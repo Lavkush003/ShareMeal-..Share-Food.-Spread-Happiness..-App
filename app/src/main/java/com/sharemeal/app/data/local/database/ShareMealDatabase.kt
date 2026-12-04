@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DonationHistoryEntity::class,
         PendingSyncEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -306,6 +306,51 @@ abstract class ShareMealDatabase : RoomDatabase() {
                     "ngo_profiles",
                     "account_status",
                     "TEXT NOT NULL DEFAULT 'ACTIVE'"
+                )
+            }
+
+            private fun addColumnIfMissing(
+                db: SupportSQLiteDatabase,
+                table: String,
+                column: String,
+                definition: String
+            ) {
+                if (!tableExists(db, table) || columnExists(db, table, column)) return
+                db.execSQL("ALTER TABLE `$table` ADD COLUMN `$column` $definition")
+            }
+
+            private fun tableExists(db: SupportSQLiteDatabase, table: String): Boolean {
+                val cursor = db.query(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1",
+                    arrayOf(table)
+                )
+                return cursor.use { it.count > 0 }
+            }
+
+            private fun columnExists(
+                db: SupportSQLiteDatabase,
+                table: String,
+                column: String
+            ): Boolean {
+                val cursor: Cursor = db.query("PRAGMA table_info(`$table`)")
+                return cursor.use {
+                    val nameIndex = it.getColumnIndex("name")
+                    if (nameIndex < 0) return false
+                    while (it.moveToNext()) {
+                        if (it.getString(nameIndex) == column) return true
+                    }
+                    false
+                }
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(
+                    db,
+                    "food_donations",
+                    "is_urgent",
+                    "INTEGER NOT NULL DEFAULT 0"
                 )
             }
 

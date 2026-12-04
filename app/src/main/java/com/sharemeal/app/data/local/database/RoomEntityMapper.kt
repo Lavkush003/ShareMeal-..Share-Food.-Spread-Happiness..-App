@@ -166,6 +166,7 @@ object RoomEntityMapper {
         location = coordinates(entity.latitude, entity.longitude),
         status = enumValue(entity.status, DonationStatus.PUBLISHED),
         remainingQuantity = entity.remainingQuantity,
+        isUrgent = entity.isUrgent,
         createdAt = entity.createdAt
     )
 
@@ -198,6 +199,7 @@ object RoomEntityMapper {
         longitude = donation.location?.longitude,
         status = donation.status.name,
         remainingQuantity = donation.remainingQuantity,
+        isUrgent = donation.isUrgent,
         createdAt = donation.createdAt,
         isDraft = isDraft,
         sync = if (isDraft) pending(donation.id) else synced(donation.id)
@@ -228,6 +230,7 @@ object RoomEntityMapper {
         contactPerson = draft.contactPerson,
         contactPhone = draft.contactPhone,
         specialInstructions = draft.specialInstructions,
+        isUrgent = draft.isUrgent,
         createdAt = System.currentTimeMillis()
     )
 
@@ -253,7 +256,8 @@ object RoomEntityMapper {
         pinCode = entity.pinCode,
         contactPerson = entity.contactPerson,
         contactPhone = entity.contactPhone,
-        specialInstructions = entity.specialInstructions
+        specialInstructions = entity.specialInstructions,
+        isUrgent = entity.isUrgent
     )
 
     fun toDomain(entity: DonationRequestEntity): DonationRequest = DonationRequest(

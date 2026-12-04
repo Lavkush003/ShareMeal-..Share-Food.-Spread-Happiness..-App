@@ -290,6 +290,12 @@ private fun PickupDetailContent(
                         stringResource(R.string.request_detail_phone),
                         donation.contactPhone
                     )
+                    donation.specialInstructions?.takeIf { it.isNotBlank() }?.let {
+                        PickupRow(
+                            stringResource(R.string.request_detail_instructions),
+                            it
+                        )
+                    }
                 }
             }
         }

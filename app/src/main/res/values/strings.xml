@@ -285,7 +285,8 @@
     <string name="donation_section_pickup">Pickup information</string>
     <string name="donation_field_pickup_address">Pickup address</string>
     <string name="donation_field_contact_phone">Contact phone number</string>
-    <string name="donation_field_special_instructions">Special pickup instructions (optional)</string>
+    <string name="donation_field_special_instructions">Quick Pickup / Gate Notes (optional)</string>
+    <string name="donation_field_special_instructions_placeholder">e.g., Use Service Entrance B, Call watchman upon arrival</string>
     <string name="donation_publish">Publish donation</string>
     <string name="donation_select_option">Select an option</string>
     <string name="donation_select_date">Select date</string>
@@ -599,6 +600,8 @@
     <string name="donation_save_draft">Save draft</string>
     <string name="donation_draft_saved">Draft saved on this device.</string>
     <string name="donation_restore_draft">Restore draft</string>
+    <string name="donation_template_loaded">⚡ Template prefilled from your last donation!</string>
+    <string name="donation_no_template_found">No previous donation found to use as template.</string>
 
     <!-- Phase 8: location, maps and notifications -->
     <string name="action_confirm">Confirm</string>

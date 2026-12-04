@@ -120,6 +120,7 @@ data class ApiDonationDto(
     val specialInstructions: String? = null,
     val status: String,
     val safetyHold: Boolean = false,
+    val isUrgent: Boolean = false,
     val location: ApiGeoLocation? = null,
     val createdAt: String,
     val updatedAt: String? = null
@@ -549,6 +550,7 @@ object ApiMappers {
             location = location,
             status = status,
             remainingQuantity = dto.remainingQuantity,
+            isUrgent = dto.isUrgent,
             createdAt = isoToMillis(dto.createdAt)
         )
     }
@@ -718,6 +720,7 @@ object ApiMappers {
         put("contactPerson", draft.contactPerson)
         put("contactPhone", draft.contactPhone)
         draft.specialInstructions?.let { put("specialInstructions", it) }
+        put("isUrgent", draft.isUrgent)
     }
 
     fun toRequestBody(
